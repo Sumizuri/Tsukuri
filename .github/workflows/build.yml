@@ -1,0 +1,112 @@
+# Builds Tsukuri on Windows, Mac and Linux. A tag like v0.1.0 also puts the three files on a release.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            task: ":app:packageSetup"
+            files: tsukuri/app/build/installer/*.exe
+            out: setup.exe
+          - name: Mac
+            os: macos-latest
+            task: ":app:packageDmg"
+            files: tsukuri/app/build/compose/binaries/main/dmg/*.dmg
+            out: mac-arm64.dmg
+          - name: Linux
+            os: ubuntu-latest
+            task: ":app:packageDeb"
+            files: tsukuri/app/build/compose/binaries/main/deb/*.deb
+            out: linux-amd64.deb
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Tsukuri builds Hashiri from the folder beside it.
+      - uses: actions/checkout@v7
+        with:
+          path: tsukuri
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/hashiri
+          token: ${{ secrets.HASHIRI_TOKEN || github.token }}
+          path: hashiri
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+
+      # The browser helper on Linux is built against WebKitGTK.
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev
+
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - name: Build
+        working-directory: tsukuri
+        # Run through bash, so a gradlew committed from Windows without the run mark still works.
+        run: bash ./gradlew :app:createDistributable ${{ matrix.task }} --no-daemon --stacktrace
+
+      # The built app must answer on the command line and as an MCP server.
+      - name: Smoke test
+        run: |
+          case "$RUNNER_OS" in
+            Windows) app="tsukuri/app/build/compose/binaries/main/app/Tsukuri/Tsukuri.exe" ;;
+            macOS) app="tsukuri/app/build/compose/binaries/main/app/Tsukuri.app/Contents/MacOS/Tsukuri" ;;
+            *) app="tsukuri/app/build/compose/binaries/main/app/Tsukuri/bin/Tsukuri" ;;
+          esac
+          run() { if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a "$app" "$@"; else "$app" "$@"; fi; }
+          run help > help.txt && head -n 5 help.txt
+          run guide format > guide.txt && head -n 3 guide.txt
+          printf "%s\n" \
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
+            '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"guide","arguments":{"topic":"checks"}}}' \
+            | run mcp > mcp.txt
+          head -c 400 mcp.txt
+          grep -q '"protocolVersion":"2025-11-25"' mcp.txt
+          grep -q '"run_method"' mcp.txt
+          grep -q '"id":3' mcp.txt
+
+      # The Mac bundle carries 1.0.0 while the version starts with 0, so every file is named from gradle.properties.
+      - name: Name the file
+        run: |
+          version=$(grep "^app.version=" tsukuri/gradle.properties | cut -d= -f2 | tr -d "\r")
+          mkdir -p out
+          cp ${{ matrix.files }} "out/Tsukuri-$version-${{ matrix.out }}"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Tsukuri-${{ matrix.name }}
+          path: out/*
+          if-no-files-found: error
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes "" || true
+          gh release upload "$GITHUB_REF_NAME" out/* -R "$GITHUB_REPOSITORY" --clobber

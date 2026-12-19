@@ -1,0 +1,118 @@
+package com.notakari.tsukuri.core
+
+import com.notakari.hashiri.repo.IndexEdit
+import com.notakari.hashiri.repo.LocalSource
+import com.notakari.hashiri.repo.RepoFolder
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.io.File
+
+// Changes to a repository's versioning.json and source folders: entries, hashes, new and copied sources.
+object RepoTools {
+    val capabilities: List<String> = listOf("browse", "search", "genres", "details", "chapters", "reader", "videos", "locked", "login", "related", "volumes")
+    val mediums: List<String> = listOf("comics", "novel", "both", "anime")
+    val idPattern = Regex("[a-z0-9_-]+")
+
+    fun entry(repo: RepoFolder, id: String): JsonObject? = IndexEdit.read(repo.indexFile.readText(), id)
+
+    // Writes these keys into the entry, takes away keys set to null, and keeps every other key and its place.
+    fun update(repo: RepoFolder, id: String, changes: Map<String, JsonElement?>) {
+        val text = repo.indexFile.readText()
+        val old = IndexEdit.read(text, id) ?: error("versioning.json has no entry for $id")
+        val merged = LinkedHashMap<String, JsonElement>(old)
+        changes.forEach { (key, value) -> if (value == null || value is JsonNull) merged.remove(key) else merged[key] = value }
+        write(repo, IndexEdit.replace(text, id, JsonObject(merged)) ?: error("Could not write the entry for $id"), text)
+    }
+
+    // Sources whose file does not match the sha256 in versioning.json, or that list none.
+    fun staleHashes(repo: RepoFolder): List<LocalSource> = repo.sources.filter { s ->
+        val bytes = s.file?.takeIf { it.isFile }?.readBytes() ?: return@filter false
+        s.entry.sha256?.equals(Workspaces.hash(bytes), ignoreCase = true) != true
+    }
+
+    // Sets the sha256 of every source whose file changed, the way the repository's build step does.
+    fun fixHashes(repo: RepoFolder, only: List<LocalSource>? = null): Int {
+        val stale = only ?: staleHashes(repo)
+        var text = repo.indexFile.readText()
+        val before = text
+        var count = 0
+        for (s in stale) {
+            val hash = Workspaces.hash(s.file?.readBytes() ?: continue)
+            val old = IndexEdit.read(text, s.entry.id) ?: continue
+            text = IndexEdit.replace(text, s.entry.id, JsonObject(LinkedHashMap<String, JsonElement>(old).apply { put("sha256", JsonPrimitive(hash)) })) ?: continue
+            count++
+        }
+        if (count > 0) write(repo, text, before)
+        return count
+    }
+
+    fun bump(version: String, part: Int): String {
+        val numbers = version.split('.').map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }.let { it + List((3 - it.size).coerceAtLeast(0)) { 0 } }
+        return when (part) {
+            0 -> "${numbers[0] + 1}.0.0"
+            1 -> "${numbers[0]}.${numbers[1] + 1}.0"
+            else -> "${numbers[0]}.${numbers[1]}.${numbers[2] + 1}"
+        }
+    }
+
+    // A new source: a starting index.js in its category folder and an entry at the end of versioning.json.
+    fun create(repo: RepoFolder, id: String, name: String, site: String, category: String, medium: String, language: String): File {
+        require(idPattern.matches(id)) { "The id can only have small letters, numbers, - and _" }
+        require(repo.source(id) == null) { "A source with the id $id is already listed" }
+        val parent = if (category.isBlank()) repo.root else File(repo.root, category)
+        val file = Template.create(parent, id, site)
+        val entry = buildJsonObject {
+            put("id", id)
+            put("name", name.ifBlank { id })
+            put("version", "1.0.0")
+            put("medium", medium)
+            put("website", site.trim().trimEnd('/'))
+            put("description", "")
+            put("capabilities", buildJsonArray { listOf("browse", "search", "details", "chapters", "reader").forEach { add(JsonPrimitive(it)) } })
+            put("language", language.ifBlank { "en" })
+            put("contentRating", "safe")
+            val host = site.substringAfter("://").substringBefore('/').removePrefix("www.")
+            put("hosts", buildJsonArray { add(JsonPrimitive(host)); add(JsonPrimitive("*.$host")) })
+            put("sha256", Workspaces.hash(file.readBytes()))
+        }
+        val text = repo.indexFile.readText()
+        write(repo, IndexEdit.append(text, entry) ?: error("versioning.json has no sources list"), text)
+        return file
+    }
+
+    // A copy of a source under a new id, folder and entry both, to start a similar site from.
+    fun duplicate(repo: RepoFolder, source: LocalSource, id: String, name: String): File {
+        require(idPattern.matches(id)) { "The id can only have small letters, numbers, - and _" }
+        require(repo.source(id) == null) { "A source with the id $id is already listed" }
+        val from = source.folder ?: error("${source.entry.id} has no folder to copy")
+        val to = File(from.parentFile, id)
+        require(!to.exists()) { "${to.path} already exists" }
+        from.copyRecursively(to)
+        val text = repo.indexFile.readText()
+        val old = IndexEdit.read(text, source.entry.id) ?: error("versioning.json has no entry for ${source.entry.id}")
+        val entry = LinkedHashMap<String, JsonElement>(old).apply {
+            put("id", JsonPrimitive(id))
+            put("name", JsonPrimitive(name.ifBlank { id }))
+            put("version", JsonPrimitive("1.0.0"))
+            File(to, "index.js").takeIf { it.isFile }?.let { put("sha256", JsonPrimitive(Workspaces.hash(it.readBytes()))) }
+        }
+        write(repo, IndexEdit.append(text, JsonObject(entry)) ?: error("versioning.json has no sources list"), text)
+        return File(to, "index.js")
+    }
+
+    fun texts(element: JsonElement?): List<String> = (element as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }.orEmpty()
+
+    fun list(values: List<String>): JsonArray = buildJsonArray { values.forEach { add(JsonPrimitive(it)) } }
+
+    // Keeps a copy of the old index before every write, so a bad edit is never the only copy.
+    private fun write(repo: RepoFolder, text: String, before: String) {
+        File(SourceFiles.backups, "${repo.root.name}-${System.currentTimeMillis()}-versioning.json").writeText(before)
+        repo.indexFile.writeText(text)
+    }
+}

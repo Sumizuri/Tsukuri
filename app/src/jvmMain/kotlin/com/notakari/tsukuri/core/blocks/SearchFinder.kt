@@ -1,0 +1,64 @@
+package com.notakari.tsukuri.core.blocks
+
+import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
+import java.net.URI
+import java.net.URLDecoder
+
+// Finds a site's search address: from its search form, or from the search line it gives search engines in its page data.
+object SearchFinder {
+    private val searchAction = Regex("\"(?:target|urlTemplate)\"\\s*:\\s*\"([^\"]*\\{search_term_string\\}[^\"]*)\"")
+    private val names = listOf("s", "q", "query", "search", "keyword", "keywords", "title", "term", "k")
+
+    // True when the part is the site's search box, its button, or inside its form.
+    fun isSearchBox(e: Element): Boolean = generateSequence(e) { it.parent() }.take(4).any { x ->
+        val words = listOf(x.attr("type"), x.attr("name"), x.attr("placeholder"), x.attr("aria-label"), x.attr("role"), x.className(), x.id()).joinToString(" ").lowercase()
+        x.tagName() == "form" || x.tagName() == "input" || "search" in words || x.tagName() == "button" && x.ownText().contains("search", true)
+    }
+
+    // The search address with {query}, and {base} where it starts with the site.
+    fun find(doc: Document, base: String): String? {
+        val form = doc.select("form").firstOrNull { f -> f.select("input").any { it.attr("type") == "search" || it.attr("name").lowercase() in names } }
+        if (form != null && !form.attr("method").equals("post", true)) {
+            val input = form.select("input").first { it.attr("type") == "search" || it.attr("name").lowercase() in names }
+            val action = form.absUrl("action").ifBlank { doc.location() }.substringBefore('?')
+            val extra = form.select("input[type=hidden][name]").joinToString("") { "&${it.attr("name")}=${it.attr("value")}" }
+            return tidy("$action?${input.attr("name")}={query}$extra", base)
+        }
+        val ld = doc.select("script[type=application/ld+json]").joinToString("\n") { it.data() }
+        searchAction.find(ld)?.let { m -> return tidy(m.groupValues[1].replace("\\/", "/").replace("{search_term_string}", "{query}"), base) }
+        return null
+    }
+
+    // Turns an address of a results page, like site.com/browse?search=solo&page=2, into a search address.
+    fun fromResults(address: String, base: String): String? {
+        val uri = runCatching { URI(address.trim()) }.getOrNull() ?: return null
+        val path = uri.rawPath.orEmpty().replace(Regex("/page/\\d+"), "/page/{page}")
+        val pairs = uri.rawQuery.orEmpty().split('&').filter { it.contains('=') }.map { it.substringBefore('=') to URLDecoder.decode(it.substringAfter('='), Charsets.UTF_8) }
+        val word = pairs.filter { (k, v) -> v.isNotBlank() && v.toIntOrNull() == null && k.lowercase() !in setOf("type", "sort", "order", "orderby", "lang") }
+            .maxByOrNull { (k, v) -> (if (k.lowercase() in names) 100 else 0) + v.length }
+        val query = pairs.joinToString("&") { (k, v) ->
+            when {
+                word != null && k == word.first -> "$k={query}"
+                k.lowercase() in setOf("page", "p", "pg") && v.toIntOrNull() != null -> "$k={page}"
+                else -> "$k=$v"
+            }
+        }
+        if (word == null) {
+            val last = path.trimEnd('/').substringAfterLast('/')
+            if (last.isBlank() || last.toIntOrNull() != null || last == "{page}") return null
+            return tidy("${uri.scheme}://${uri.rawAuthority}${path.trimEnd('/').substringBeforeLast('/')}/{query}" + if (query.isNotBlank()) "?$query" else "", base)
+        }
+        return tidy("${uri.scheme}://${uri.rawAuthority}$path?$query", base)
+    }
+
+    private fun tidy(address: String, base: String): String {
+        val root = base.trimEnd('/')
+        val plain = root.replace("://www.", "://")
+        return when {
+            address.startsWith(root) -> "{base}" + address.removePrefix(root)
+            address.replace("://www.", "://").startsWith(plain) -> "{base}" + address.replace("://www.", "://").removePrefix(plain)
+            else -> address
+        }
+    }
+}
