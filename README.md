@@ -55,7 +55,7 @@ Mac and Linux builds come from the GitHub build. They have not been run on a rea
 
 ## Install
 
-**Windows**: download `Tsukuri-<version>-setup.exe` from the releases and run it.
+**Windows**: download `Tsukuri-<version>-setup.exe` from the [releases](https://github.com/not-akari/Tsukuri/releases) and run it.
 It installs for your user only and needs no admin rights.
 The app goes to `%LOCALAPPDATA%\Programs\Tsukuri`.
 
