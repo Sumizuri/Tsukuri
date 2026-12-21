@@ -1,0 +1,9 @@
+# How the notes of a release are grouped when GitHub writes them from the pull requests since the last release.
+changelog:
+  categories:
+    - title: Changes
+      labels: ["*"]
+      exclude:
+        labels: [dependencies]
+    - title: Behind the scenes
+      labels: [dependencies]

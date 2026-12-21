@@ -1,4 +1,4 @@
-# Builds Tsukuri on Windows, Mac and Linux. A tag like v0.1.0 also puts the three files on a release.
+# Builds Tsukuri on Windows, Mac and Linux. A tag like v0.1.0 also puts the three files on a release, with notes of the pull requests since the last one.
 name: Build
 
 on:
@@ -108,5 +108,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes "" || true
+          gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes || true
           gh release upload "$GITHUB_REF_NAME" out/* -R "$GITHUB_REPOSITORY" --clobber
