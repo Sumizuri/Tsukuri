@@ -6,6 +6,7 @@ import com.notakari.hashiri.check.SourceCheck
 import com.notakari.hashiri.check.SourceReport
 import com.notakari.hashiri.repo.SourceEntry
 import com.notakari.tsukuri.cli.mcp.Mcp
+import com.notakari.tsukuri.core.Tools
 import com.notakari.tsukuri.core.CheckAll
 import com.notakari.tsukuri.core.Engine
 import com.notakari.tsukuri.core.History

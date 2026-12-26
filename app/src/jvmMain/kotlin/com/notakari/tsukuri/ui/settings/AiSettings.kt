@@ -42,7 +42,7 @@ private data class ClientState(val client: AiClient, val installed: Boolean, val
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AccessSettings() {
+actual fun AccessSettings() {
     val p by PrefsStore.prefs.collectAsState()
     val scope = rememberCoroutineScope()
     var uses by remember { mutableStateOf(emptyList<String>()) }

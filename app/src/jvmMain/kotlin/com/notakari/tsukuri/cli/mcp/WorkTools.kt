@@ -1,6 +1,6 @@
 package com.notakari.tsukuri.cli.mcp
 
-import com.notakari.tsukuri.cli.Answer
+import com.notakari.tsukuri.core.Answer
 import com.notakari.tsukuri.cli.BlocksCli
 import com.notakari.tsukuri.core.Git
 import com.notakari.tsukuri.core.GitResult
@@ -57,10 +57,21 @@ object WorkTools {
             text("site", "The site address")
             pick("template", "The starting blocks, auto finds it from the page", listOf("auto", "plain", "madara", "themesia", "json"), default = "auto")
         }) { a -> blocks("new", a.text("folder"), a.text("site"), "--template", a.optional("template") ?: "auto") },
+        tool("blocks_auto", "Read a site by itself", "Walks a site and works out its lists, search, genres, orders, details, chapters and pages or videos by clear rules, then runs the result and says how sure it is. Writes a block source when a folder is given. Takes one to three minutes.", Need.Write, openWorld = true, args = {
+            text("site", "The address of the site, or of a page of it that lists titles")
+            text("folder", "Where to write the source. Leave it out to only see the result", required = false)
+            bool("add", "Add it to the repository instead, with its entry in versioning.json: language, rating, kind, icon and what it can do")
+            repo()
+            text("category", "The category folder in the repository, such as en", required = false)
+        }) { a -> auto(a.text("site"), a.optional("folder"), if (a.bool("add")) a.repo() else null, a.optional("category").orEmpty()) },
+        tool("blocks_repair", "Mend a block source", "Runs every part of a block source, finds what the site changed, and mends only that. Without apply it only says what it would change.", Need.Write, openWorld = true, args = {
+            text("folder", BlocksHelp)
+            bool("apply", "Write the mended source")
+        }) { a -> if (a.bool("apply")) blocks("repair", a.text("folder"), "--apply") else blocks("repair", a.text("folder")) },
         tool("blocks_run", "Run blocks", "Runs one method of a block source and shows what each block gave.", openWorld = true, args = {
             text("folder", BlocksHelp)
-            pick("method", "The method to run", listOf("browse", "search", "details", "chapters", "pages"))
-            list("args", "browse [feed], search [words], details [id], chapters [id], pages [id, chapter]")
+            pick("method", "The method to run", listOf("browse", "search", "details", "chapters", "pages", "videos", "genres", "sorts", "genre", "sort"))
+            list("args", "browse [feed], search [words], details [id], chapters [id], pages [id, chapter], videos [id, episode], genres, sorts, genre [id, feed] and sort [id, feed] to browse by one")
         }) { a -> blocks("run", a.text("folder"), a.text("method"), *a.list("args").toTypedArray()) },
         tool("blocks_code", "Show block code", "The index.js the blocks would write, without writing it.", args = { text("folder", BlocksHelp) }) { a ->
             blocks("code", a.text("folder"))
@@ -88,11 +99,11 @@ object WorkTools {
             }
             val (_, out, err) = capture { com.notakari.tsukuri.cli.CiCli.run(words) }
             val json = out.lines().lastOrNull { it.startsWith("{") } ?: return@tool fail(err.trim().ifEmpty { "ci gave nothing" })
-            com.notakari.tsukuri.cli.Answer(true, "", json)
+            com.notakari.tsukuri.core.Answer(true, "", json)
         },
         tool("blocks_suggest", "Suggest selectors", "Finds selectors for text you can see on a page, for one method.", openWorld = true, args = {
             text("url", "The page address")
-            pick("method", "The method the text belongs to", listOf("search", "details", "chapters", "pages"))
+            pick("method", "The method the text belongs to", listOf("search", "details", "chapters", "pages", "genres", "videos"))
             text("text", "Text seen on the page, such as a title")
         }) { a -> blocks("suggest", a.text("url"), a.text("method"), a.text("text")) },
     )
@@ -105,6 +116,14 @@ object WorkTools {
         val (code, out, err) = capture { BlocksCli.run(words.toList()) }
         val text = (out + "\n" + err).trim()
         return if (code == 0) okText(text) else fail(text.ifEmpty { "blocks failed" })
+    }
+
+    private fun auto(site: String, folder: String?, repo: File?, category: String): Answer {
+        if (folder != null) Inside.file(File(folder, "index.js").path)
+        val (code, out, err) = capture { com.notakari.tsukuri.cli.AutoCli.run(listOfNotNull(site, folder?.let { "--into" }, folder) + (repo?.let { listOf("--repo", it.path) + if (category.isBlank()) emptyList() else listOf("--category", category) } ?: emptyList())) }
+        val text = (out + "\n" + err).trim()
+        // A partly read site is still worth its answer, so only an empty one counts as failed.
+        return if (code == 0 || "% sure" in text) okText(text) else fail(text.ifEmpty { "The site could not be read" })
     }
 
     // Runs a command and keeps what it printed, since the MCP answer is the only output.

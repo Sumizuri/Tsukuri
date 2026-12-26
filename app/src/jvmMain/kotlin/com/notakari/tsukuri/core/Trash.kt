@@ -8,19 +8,17 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
 
-// Moves files to the trash of the system, so a delete can be undone there.
-object Trash {
+actual object Trash {
     private val os = System.getProperty("os.name").lowercase()
 
-    // What the system calls its trash.
-    val name: String = if ("win" in os) "Recycle Bin" else "Trash"
+    actual val name: String = if ("win" in os) "Recycle Bin" else "Trash"
 
     private val desktop: Boolean get() = Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.MOVE_TO_TRASH)
 
     // Java can use the trash on Windows and Mac. Linux uses the desktop's own command or the shared trash folder.
-    fun available(): Boolean = desktop || "linux" in os
+    actual fun available(): Boolean = desktop || "linux" in os
 
-    fun move(file: File): Boolean = when {
+    actual fun move(file: File): Boolean = when {
         desktop -> Desktop.getDesktop().moveToTrash(file)
         "linux" in os -> gio(file) || shared(file)
         else -> false

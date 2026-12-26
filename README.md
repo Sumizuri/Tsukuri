@@ -1,6 +1,6 @@
 # Tsukuri
 
-Tsukuri is a desktop app for making and testing sources in the Inkstone format.
+Tsukuri is an app for making and testing sources in the Inkstone format, on a computer or an Android phone.
 You open a repository folder, edit or build sources, run them, and check that they still work.
 
 Tsukuri ships no sources and names no sites. You bring your own repository.
@@ -16,8 +16,11 @@ It runs on the Hashiri engine, which lives in its own repository and is built ne
   Delete moves a folder to the trash and takes it out of `versioning.json`.
 - **Editor**: file tree, tabs, colors, line numbers, autocomplete, find and replace, live syntax check and auto save.
 - **Blocks**: build a source without writing code.
-  Paste a site address, click the parts of the page Tsukuri asks for, and it writes a plain `index.js`.
-  That file runs anywhere, with no Tsukuri needed.
+  Paste a site address and Tsukuri reads the site by itself, from the list of titles to the pages of a chapter. It follows clear rules and uses no AI.
+  It shows how sure it is of each part. What it could not find you pick by clicking on the page. Then it writes a plain `index.js`,
+  which runs anywhere with no Tsukuri needed.
+- **Repair**: when a site changes, Tsukuri finds which part broke, reads the site again and mends only that part.
+  You see each change before it is used.
 - **Playground**: run any method of a source and see the result drawn and as JSON.
   Bad fields are marked, and an error line opens the editor at that line.
 
@@ -50,8 +53,22 @@ It runs on the Hashiri engine, which lives in its own repository and is built ne
 | Windows 10 and 11 | Setup file | WebView2, already on Windows | Yes |
 | macOS on Apple chips | DMG | WebKit, already on the Mac | Not yet |
 | Linux, Debian and Ubuntu | DEB | WebKitGTK, see below | Not yet |
+| Android 8 and newer | None yet, build it yourself | Android System WebView, already on the phone | On an emulator |
 
 Mac and Linux builds come from the GitHub build. They have not been run on a real Mac or Linux computer yet.
+
+## On a phone
+
+The Android app has the same screens: reading a site by itself, blocks, repair, the editor, the playground, checks, network, console and selector tester.
+Pages open inside the app, where you tap a part to pick it and hold it to see every choice.
+
+What is different:
+
+- A folder you open is copied into Tsukuri, since Android gives no plain access to it. Share sends it back out as a zip.
+- There is no git, no command line and no MCP server. Get from a link works, and downloads the files.
+- A bot check opens as a page inside the app. Pass it, then press Done.
+- Scheduled checks run only while Tsukuri is open.
+- Android asks once before Tsukuri may reach sites on your home network.
 
 ## Install
 
@@ -115,11 +132,14 @@ tsukuri render <url> [--wait css] [--script js] [--html]
 tsukuri solve <url>
 tsukuri hashes <repo> [--fix]
 tsukuri delete <repo> <id> --yes
+tsukuri blocks auto <site> [--into <folder> | --repo <folder> [--category <name>]] [--json]
+tsukuri blocks repair <folder> [--apply]
 tsukuri blocks new <folder> <site> [--template auto|plain|madara|themesia|json]
-tsukuri blocks run <folder> browse [feed] | search <words> | details <id> | chapters <id> | pages <id> <chapter>
+tsukuri blocks run <folder> browse [feed] | search <words> [--genre <id>] | details <id> | chapters <id> | pages <id> <chapter>
+                             genres | sorts | videos <id> <episode> | genre <id> [feed] | sort <id> [feed]
 tsukuri blocks code <folder>
 tsukuri blocks write <folder>
-tsukuri blocks suggest <url> <search|details|chapters|pages> <text on the page>
+tsukuri blocks suggest <url> <search|details|chapters|pages|genres|videos> <text on the page>
 tsukuri ci <repo> [--changed <git base>] [--quick] [--files-only] [--format text|github|json] [--junit <file>] [--fail-on warn]
 tsukuri ci init <repo>
 tsukuri ai list | add <app> | remove <app> | test | tools
@@ -192,7 +212,7 @@ Tools that change things run one at a time, in the order they came.
 | Web | `fetch_url`, `test_selector`, `find_search`, `render_page`, `solve_check`, `browser_log` |
 | Repositories | `recent_repos`, `get_repo`, `update_repo` |
 | Git | `git_status`, `git_diff`, `git_log`, `git_commit`, `git_pull`, `git_push` |
-| Blocks | `blocks_new`, `blocks_run`, `blocks_code`, `blocks_write`, `blocks_suggest` |
+| Blocks | `blocks_auto`, `blocks_repair`, `blocks_new`, `blocks_run`, `blocks_code`, `blocks_write`, `blocks_suggest` |
 
 Most tools take `repo`. Left out, it is the repository last opened in the window.
 `check_source` and `check_all` send progress while they run, and stop when the AI app cancels them.
@@ -263,8 +283,9 @@ Other tasks:
 | `:app:packageSetup` | Windows: `app/build/installer/Tsukuri-<version>-setup.exe`. |
 | `:app:packageDmg` | Mac: a DMG in `app/build/compose/binaries/main/dmg`. |
 | `:app:packageDeb` | Linux: a DEB in `app/build/compose/binaries/main/deb`. |
+| `:android:assembleDebug` | A test APK in `android/build/outputs/apk/debug`. |
 
-Each system can only build its own package.
+Each system can only build its own package. The APK builds on all of them, with the Android SDK installed and its path in `local.properties` of both folders.
 
 The version comes from `app.version` in `gradle.properties`.
 A Mac bundle needs a first number above zero, so a 0.x version is written as 1.0.0 inside the bundle. The app still shows the real version.
@@ -292,9 +313,10 @@ If that repository is private, add a secret named `HASHIRI_TOKEN` with read acce
 | Place | What is there |
 | --- | --- |
 | `app/src/jvmMain/.../cli` | Command line and MCP server |
-| `app/src/jvmMain/.../core` | Repositories, checks, history, git, alerts, the browser |
-| `app/src/jvmMain/.../core/blocks` | Blocks: the model, the code it writes, page picking |
-| `app/src/jvmMain/.../ui` | Every screen |
+| `app/src/jvmSharedMain/.../core` | Repositories, checks, history, git, alerts, the browser |
+| `app/src/jvmSharedMain/.../core/blocks` | Blocks: the model, the code it writes, page picking |
+| `app/src/jvmSharedMain/.../core/auto` | Reads a whole site by itself, and mends a source |
+| `app/src/jvmSharedMain/.../ui` | Every screen |
 | `app/src/jvmMain/.../setup` | The Windows setup and uninstall |
 | `app/launcher` | The Rust launcher of the setup file |
 

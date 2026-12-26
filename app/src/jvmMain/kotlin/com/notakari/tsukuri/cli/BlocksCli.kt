@@ -10,6 +10,7 @@ import com.notakari.tsukuri.core.blocks.BlockRunner
 import com.notakari.tsukuri.core.blocks.BlockSource
 import com.notakari.tsukuri.core.blocks.Method
 import com.notakari.tsukuri.core.blocks.PagePick
+import com.notakari.tsukuri.core.blocks.Pick
 import com.notakari.tsukuri.core.blocks.Sample
 import com.notakari.tsukuri.core.blocks.Suggest
 import com.notakari.tsukuri.core.blocks.Templates
@@ -24,20 +25,27 @@ object BlocksCli {
 
     val help: String = """
         |  tsukuri blocks new <folder> <site> [--template auto|plain|madara|themesia|json]
-        |  tsukuri blocks run <folder> browse [feed] | search <words> | details <id> | chapters <id> | pages <id> <chapter>
+        |  tsukuri blocks auto <site> [--into <folder> | --repo <folder> [--category <name>]] [--json]
+        |                                          read a site by itself and make its blocks, in a repository with its entry
+        |  tsukuri blocks repair <folder> [--apply]    find what stopped working and mend it
+        |  tsukuri blocks run <folder> browse [feed] | search <words> [--genre <id>] | details <id> | chapters <id> | pages <id> <chapter>
+        |                                          genres | sorts | videos <id> <episode> | genre <id> [feed] | sort <id> [feed]
         |  tsukuri blocks code <folder>              print the index.js the blocks make
         |  tsukuri blocks write <folder>             write index.js from blocks.json
-        |  tsukuri blocks suggest <url> <search|details|chapters|pages> <text on the page>
+        |  tsukuri blocks suggest <url> <search|details|chapters|pages|genres|videos> <text on the page>
     """.trimMargin()
 
     fun run(args: List<String>): Int {
         val template = args.indexOf("--template").takeIf { it >= 0 }?.let { args.getOrNull(it + 1) }
-        val words = args.filterIndexed { i, a -> !a.startsWith("--") && args.getOrNull(i - 1) != "--template" }
+        val words = args.filterIndexed { i, a -> !a.startsWith("--") && args.getOrNull(i - 1) !in setOf("--template", "--genre") }
+        val genre = args.indexOf("--genre").takeIf { it >= 0 }?.let { args.getOrNull(it + 1) }
         return when (words.firstOrNull()) {
             "new" -> new(index(words, 1), words.getOrNull(2) ?: return fail("Give the site address"), template ?: "auto")
             "code" -> println(BlockCode.write(load(index(words, 1)))).let { 0 }
             "write" -> index(words, 1).let { BlockFiles.save(it, load(it)); println("Wrote ${it.path}"); 0 }
-            "run" -> runMethod(index(words, 1), words.drop(2))
+            "run" -> runMethod(index(words, 1), words.drop(2), genre)
+            "auto" -> AutoCli.run(args.drop(1))
+            "repair" -> AutoCli.repair(index(words, 1), "--apply" in args)
             "suggest" -> suggest(words.drop(1))
             else -> println(help).let { 0 }
         }
@@ -60,15 +68,20 @@ object BlocksCli {
         0
     }
 
-    private fun runMethod(index: File, words: List<String>): Int = runBlocking {
+    private fun runMethod(index: File, words: List<String>, genre: String?): Int = runBlocking {
         val source = load(index)
         val (method, sample) = when (words.firstOrNull()) {
             "browse" -> Method.Search to Sample(feed = words.getOrNull(1).orEmpty())
-            "search" -> Method.Search to Sample(query = words.drop(1).joinToString(" "))
+            "search" -> Method.Search to Sample(query = words.drop(1).joinToString(" "), genres = listOfNotNull(genre).map { Pick(it, it) })
             "details" -> Method.Details to Sample(id = words.getOrNull(1).orEmpty())
             "chapters" -> Method.Chapters to Sample(id = words.getOrNull(1).orEmpty())
             "pages" -> Method.Pages to Sample(id = words.getOrNull(1).orEmpty(), chapter = words.getOrNull(2).orEmpty())
-            else -> return@runBlocking fail("Say browse, search, details, chapters or pages")
+            "videos" -> Method.Videos to Sample(id = words.getOrNull(1).orEmpty(), chapter = words.getOrNull(2).orEmpty())
+            "genres" -> Method.Genres to Sample()
+            "sorts" -> Method.Sorts to Sample()
+            "genre" -> Method.Search to Sample(feed = words.getOrNull(2).orEmpty(), genres = listOf(words.getOrNull(1).orEmpty().let { Pick(it, it) }))
+            "sort" -> Method.Search to Sample(feed = words.getOrNull(2).orEmpty(), sort = words.getOrNull(1).orEmpty())
+            else -> return@runBlocking fail("Say browse, search, details, chapters, pages, videos, genres, sorts, genre or sort")
         }
         val hosts = runCatching { Engine.open(index).sources.firstOrNull()?.entry?.hosts }.getOrNull()
         val out = BlockRunner(null, null).run(source, hosts, method, sample)
@@ -93,7 +106,7 @@ object BlocksCli {
 
     private fun suggest(words: List<String>): Int = runBlocking {
         val url = words.getOrNull(0) ?: return@runBlocking fail("Give a page address")
-        val method = Method.entries.firstOrNull { it.name.equals(words.getOrNull(1), true) } ?: return@runBlocking fail("Say search, details, chapters or pages")
+        val method = Method.entries.firstOrNull { it.name.equals(words.getOrNull(1), true) } ?: return@runBlocking fail("Say search, details, chapters, pages, genres or videos")
         val text = words.drop(2).joinToString(" ")
         val html = fetch(url) ?: return@runBlocking fail("Could not fetch $url")
         val doc = PagePick.parse(html, url)

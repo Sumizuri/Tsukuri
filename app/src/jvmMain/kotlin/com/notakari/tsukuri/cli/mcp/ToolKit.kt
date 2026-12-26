@@ -1,7 +1,7 @@
 package com.notakari.tsukuri.cli.mcp
 
 import com.notakari.hashiri.repo.RepoFolder
-import com.notakari.tsukuri.cli.Answer
+import com.notakari.tsukuri.core.Answer
 import com.notakari.tsukuri.core.PrefsStore
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray

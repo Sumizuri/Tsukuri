@@ -4,7 +4,7 @@ import com.notakari.hashiri.browser.RenderRequest
 import com.notakari.hashiri.net.HostRules
 import com.notakari.hashiri.net.HttpRequest
 import com.notakari.hashiri.net.SourceHttp
-import com.notakari.tsukuri.cli.Tools
+import com.notakari.tsukuri.core.Tools
 import com.notakari.tsukuri.core.Browser
 import com.notakari.tsukuri.core.Engine
 import com.notakari.tsukuri.core.PrefsStore

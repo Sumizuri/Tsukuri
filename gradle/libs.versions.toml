@@ -10,6 +10,13 @@ coil = "3.7.0"
 jna = "5.19.1"
 jsoup = "1.21.2"
 javafx = "25.0.1"
+agp = "9.5.3"
+androidx-activity = "1.13.0"
+android-compileSdk = "37"
+# The minor release of the Android 37 SDK, which Compose 1.13 needs.
+android-compileSdkMinor = "2"
+android-minSdk = "26"
+android-targetSdk = "37"
 
 [libraries]
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
@@ -26,8 +33,12 @@ compose-material3 = { module = "org.jetbrains.compose.material3:material3", vers
 compose-materialIcons = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "material-icons" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 coil-network-ktor = { module = "io.coil-kt.coil3:coil-network-ktor3", version.ref = "coil" }
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
+kotlinx-coroutinesAndroid = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinx-coroutines" }
 
 [plugins]
+androidApplication = { id = "com.android.application", version.ref = "agp" }
+androidMultiplatformLibrary = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
 kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 kotlinSerialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 composeMultiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }

@@ -1,32 +1,45 @@
 package com.notakari.tsukuri.ui
 
+import java.awt.Desktop
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.io.File
+import java.net.URI
 import javax.swing.JFileChooser
 import javax.swing.UIManager
 import javax.swing.filechooser.FileNameExtensionFilter
 
-// System dialogs and the clipboard.
-object Files {
+actual object Files {
     init {
         UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName())
     }
 
-    fun pickFolder(title: String): File? = chooser(title, JFileChooser.DIRECTORIES_ONLY)
-
-    // A null extension shows every file, for programs on Mac and Linux, which have none.
-    fun pickFile(title: String, extension: String?): File? = chooser(title, JFileChooser.FILES_ONLY, extension?.let { FileNameExtensionFilter(it, it) })
-
-    fun pickSourceFile(): File? = chooser("Open a source file", JFileChooser.FILES_ONLY, FileNameExtensionFilter("JavaScript", "js"))
-
-    fun saveAs(title: String, name: String): File? {
-        val c = JFileChooser().apply { dialogTitle = title; selectedFile = File(name) }
-        return if (c.showSaveDialog(null) == JFileChooser.APPROVE_OPTION) c.selectedFile else null
+    actual fun pickFolder(title: String, then: (File) -> Unit) {
+        chooser(title, JFileChooser.DIRECTORIES_ONLY)?.let(then)
     }
 
-    fun copy(text: String) {
+    actual fun pickFile(title: String, extension: String?, then: (File) -> Unit) {
+        chooser(title, JFileChooser.FILES_ONLY, extension?.let { FileNameExtensionFilter(it, it) })?.let(then)
+    }
+
+    actual fun saveText(title: String, name: String, text: String, said: (String) -> Unit) {
+        val c = JFileChooser().apply { dialogTitle = title; selectedFile = File(name) }
+        if (c.showSaveDialog(null) != JFileChooser.APPROVE_OPTION) return
+        said(runCatching { c.selectedFile.writeText(text) }.fold({ "Saved to ${c.selectedFile.path}" }, { "Could not save: ${it.message}" }))
+    }
+
+    actual fun copy(text: String) {
         Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
+    }
+
+    actual fun browse(address: String): Boolean = runCatching {
+        Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE) && true.also { Desktop.getDesktop().browse(URI(address)) }
+    }.getOrDefault(false)
+
+    actual val showsAs: String = "Show the folder"
+
+    actual fun show(folder: File) {
+        runCatching { Desktop.getDesktop().open(folder) }
     }
 
     private fun chooser(title: String, mode: Int, filter: FileNameExtensionFilter? = null): File? {

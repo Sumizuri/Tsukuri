@@ -22,3 +22,4 @@ dependencyResolutionManagement {
 
 includeBuild("../hashiri")
 include(":app")
+include(":android")

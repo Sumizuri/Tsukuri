@@ -2,7 +2,7 @@ package com.notakari.tsukuri.cli.mcp
 
 import com.notakari.hashiri.repo.RepoFolder
 import com.notakari.hashiri.runtime.SyntaxCheck
-import com.notakari.tsukuri.cli.Tools
+import com.notakari.tsukuri.core.Tools
 import com.notakari.tsukuri.core.RepoTools
 import com.notakari.tsukuri.core.SourceFiles
 import kotlinx.serialization.json.Json

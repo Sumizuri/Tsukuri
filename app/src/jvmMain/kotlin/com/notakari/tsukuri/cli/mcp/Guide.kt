@@ -1,5 +1,6 @@
 package com.notakari.tsukuri.cli.mcp
 
+import com.notakari.tsukuri.core.Tools
 import com.notakari.tsukuri.core.History
 import com.notakari.tsukuri.core.PrefsStore
 import com.notakari.tsukuri.ui.editor.Catalog
@@ -88,7 +89,7 @@ object Guide {
             uri.startsWith("tsukuri://source/") -> {
                 val repo = PrefsStore.now.lastRepo ?: throw IllegalArgumentException("No repository was opened in Tsukuri yet")
                 val id = uri.removePrefix("tsukuri://source/")
-                val source = com.notakari.tsukuri.cli.Tools.source(repo, id)
+                val source = com.notakari.tsukuri.core.Tools.source(repo, id)
                 "text/javascript" to (source.code ?: throw IllegalArgumentException("$id has no index.js"))
             }
             else -> throw IllegalArgumentException("Unknown resource $uri")
@@ -142,7 +143,7 @@ object Guide {
                 "For each group say what to do, and start with the newly broken ones."
         },
         Prompt("blocks_source", "Make a block source", "Build a source from blocks", listOf("folder" to "The new source folder, inside a repository", "site" to "The site address")) { a ->
-            "Make a block source for ${a["site"]} in ${a["folder"]}. Read the guide topic blocks first. Start with blocks_new, then run each method with blocks_run, " +
+            "Make a block source for ${a["site"]} in ${a["folder"]}. Read the guide topic blocks first. Start with blocks_auto and look at what it is not sure of. Run each method with blocks_run, " +
                 "fix blocks.json with edit_file, use blocks_suggest for selectors, and finish with blocks_write."
         },
     )

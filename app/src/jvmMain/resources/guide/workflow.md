@@ -22,7 +22,7 @@ If a page answers 403 or 503 with a bot check, try `render_page`. If that times 
 5. `syntax_check`, then `check_source`.
 6. `update_entry` to set `hosts`, `language` and `capabilities` to what the source really does.
 
-Block sources are an easier start for simple sites: `blocks_new`, `blocks_run`, `blocks_write`.
+Try `blocks_auto` first. It reads the whole site by itself and makes a block source. A folder with a `blocks.json` can be mended with `blocks_repair`.
 
 ## Check a whole repository
 

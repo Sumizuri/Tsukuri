@@ -1,6 +1,9 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.compose.desktop.application.tasks.AbstractJLinkTask
 import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 
 // Builds with -Pscratch go to their own folder, so a running copy of the app keeps its classes.
 if (providers.gradleProperty("scratch").isPresent) layout.buildDirectory.set(layout.projectDirectory.dir("build-scratch"))
@@ -27,6 +30,7 @@ val appVersion = providers.gradleProperty("app.version").getOrElse("1.0.0")
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
+    alias(libs.plugins.androidMultiplatformLibrary)
     alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
@@ -36,8 +40,36 @@ kotlin {
     jvmToolchain(21)
     jvm()
 
+    // The desktop and Android both run on Java, so nearly all of Tsukuri is written once in jvmSharedMain.
+    @OptIn(ExperimentalKotlinGradlePluginApi::class)
+    applyDefaultHierarchyTemplate {
+        common {
+            group("jvmShared") {
+                withJvm()
+                withCompilations { it.target.platformType == KotlinPlatformType.androidJvm }
+            }
+        }
+    }
+
+    compilerOptions {
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
+
+    android {
+        namespace = "com.notakari.tsukuri.shared"
+        compileSdk {
+            version = release(libs.versions.android.compileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            }
+        }
+        minSdk = libs.versions.android.minSdk.get().toInt()
+        compilerOptions {
+            jvmTarget = JvmTarget.JVM_11
+        }
+    }
+
     sourceSets {
-        jvmMain.dependencies {
+        commonMain.dependencies {
             implementation("com.notakari:hashiri")
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
@@ -46,14 +78,22 @@ kotlin {
             implementation(libs.compose.materialIcons)
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor)
+            implementation(libs.kotlinx.serialization.json)
+        }
+        getByName("jvmSharedMain").dependencies {
             implementation(libs.ktor.client.okhttp)
+            implementation(libs.jsoup)
+        }
+        androidMain.dependencies {
+            implementation(libs.androidx.activity.compose)
+            implementation(libs.kotlinx.coroutinesAndroid)
+        }
+        jvmMain.dependencies {
             implementation(libs.kotlinx.coroutinesSwing)
             implementation(libs.jna)
-            implementation(libs.jsoup)
             val fx = libs.versions.javafx.get()
             listOf("base", "graphics", "controls", "media", "web", "swing").forEach { implementation("org.openjfx:javafx-$it:$fx:$fxPlatform") }
             implementation("org.openjfx:jdk-jsobject:$fx")
-            implementation(libs.kotlinx.serialization.json)
             runtimeOnly("org.slf4j:slf4j-nop:2.0.17")
         }
     }

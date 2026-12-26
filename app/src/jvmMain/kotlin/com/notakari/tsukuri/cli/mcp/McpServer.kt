@@ -1,6 +1,6 @@
 package com.notakari.tsukuri.cli.mcp
 
-import com.notakari.tsukuri.cli.Answer
+import com.notakari.tsukuri.core.Answer
 import com.notakari.tsukuri.core.AppPaths
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException

@@ -169,7 +169,7 @@ private fun ColumnScope.Welcome(model: SetupModel) {
             Body("Install folder", color = Ink.Text3)
             Mono(model.appFolder.path, maxLines = 2)
         }
-        if (was == null) KitButton("Change", Icons.Outlined.FolderOpen) { Files.pickFolder("Where should Tsukuri go?")?.let(model::pickedApp) }
+        if (was == null) KitButton("Change", Icons.Outlined.FolderOpen) { Files.pickFolder("Where should Tsukuri go?", model::pickedApp) }
     }
     Spacer(Modifier.height(10.dp))
     Toggle("Start menu shortcut", checked = model.menu) { model.menu = it }
