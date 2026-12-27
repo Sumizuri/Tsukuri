@@ -303,7 +303,7 @@ The Windows setup file needs Rust too, since its launcher is a Rust program in `
 
 `.github/workflows/build.yml` builds all three packages on every push.
 Each build then runs the app once: `help`, `guide`, and an MCP start with its tool list.
-A tag like `v0.1.0` also puts them on a release.
+A tag like `v0.2.0` or `0.2.0` also puts them on a release, with the version of the tag.
 
 It needs Hashiri on GitHub as `hashiri` under the same owner.
 If that repository is private, add a secret named `HASHIRI_TOKEN` with read access to it.

@@ -1,10 +1,10 @@
-# Builds Tsukuri on Windows, Mac and Linux. A tag like v0.1.0 also puts the three files on a release, with notes of the pull requests since the last one.
+# Builds Tsukuri on Windows, Mac and Linux. A tag like v0.2.0 or 0.2.0 also puts the three files on a release, with notes of the pull requests since the last one.
 name: Build
 
 on:
   push:
     branches: [main]
-    tags: ["v*"]
+    tags: ["v[0-9]*", "[0-9]*"]
   pull_request:
   workflow_dispatch:
 
@@ -64,6 +64,15 @@ jobs:
       - name: Rust
         run: rustup toolchain install stable --profile minimal && rustup default stable
 
+      # The files and the app carry the version of the tag, whatever gradle.properties says.
+      - name: Version from the tag
+        if: github.ref_type == 'tag'
+        working-directory: tsukuri
+        run: |
+          export VERSION="${GITHUB_REF_NAME#v}"
+          perl -pi -e 's/^app\.version=[^\r\n]*/app.version=$ENV{VERSION}/' gradle.properties
+          grep "^app.version=" gradle.properties
+
       - name: Build
         working-directory: tsukuri
         # Run through bash, so a gradlew committed from Windows without the run mark still works.
@@ -104,7 +113,7 @@ jobs:
           if-no-files-found: error
 
       - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
