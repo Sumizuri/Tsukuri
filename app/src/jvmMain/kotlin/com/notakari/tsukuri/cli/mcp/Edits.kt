@@ -3,12 +3,12 @@ package com.notakari.tsukuri.cli.mcp
 import com.notakari.hashiri.repo.RepoFolder
 import com.notakari.hashiri.runtime.SyntaxCheck
 import com.notakari.tsukuri.core.SourceFiles
+import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
-import java.io.File
 
 // File changes made by AI apps: exact replacements, a copy of every old file, undo, and what to check after.
 object Edits {

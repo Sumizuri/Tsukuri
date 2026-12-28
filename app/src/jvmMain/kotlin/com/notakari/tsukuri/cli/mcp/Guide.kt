@@ -1,19 +1,19 @@
 package com.notakari.tsukuri.cli.mcp
 
-import com.notakari.tsukuri.core.Tools
 import com.notakari.tsukuri.core.History
 import com.notakari.tsukuri.core.PrefsStore
+import com.notakari.tsukuri.core.Tools
 import com.notakari.tsukuri.ui.editor.Catalog
 import com.notakari.tsukuri.ui.editor.Item
+import java.io.File
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import java.io.File
 
 // What an AI tool should know before it writes a source, as guide topics, MCP resources and prompts.
 object Guide {

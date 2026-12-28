@@ -14,10 +14,10 @@ import com.notakari.tsukuri.core.blocks.Pick
 import com.notakari.tsukuri.core.blocks.Sample
 import com.notakari.tsukuri.core.blocks.Suggest
 import com.notakari.tsukuri.core.blocks.Templates
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
-import java.io.File
 
 // tsukuri blocks: make, run and write block sources from a terminal or an AI tool.
 object BlocksCli {

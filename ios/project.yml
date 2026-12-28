@@ -1,0 +1,45 @@
+# The Xcode project of the iPhone and iPad app. Run xcodegen in this folder to make it. It is not kept in git.
+name: Tsukuri
+options:
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Tsukuri:
+    type: application
+    platform: iOS
+    sources:
+      - path: Tsukuri
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.notakari.tsukuri
+        PRODUCT_NAME: Tsukuri
+        INFOPLIST_FILE: Tsukuri/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+        # Gradle writes outside the folder Xcode gives to scripts.
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        ENABLE_DEBUG_DYLIB: NO
+        # The shared code is built for Apple chips only.
+        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
+        FRAMEWORK_SEARCH_PATHS: "$(inherited) $(SRCROOT)/../app/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
+        # Weak links let the app start on an iOS that lacks a class only newer ones have.
+        OTHER_LDFLAGS: "$(inherited) -framework TsukuriShared -weak_framework UIKit -weak_framework WebKit -weak_framework Security -weak_framework UniformTypeIdentifiers"
+    preBuildScripts:
+      - name: Build the shared code
+        basedOnDependencyAnalysis: false
+        script: |
+          cd "$SRCROOT/.."
+          bash ./gradlew :app:embedAndSignAppleFrameworkForXcode :app:phoneFiles
+    postCompileScripts:
+      # The engine reads these two when it translates an extension.
+      - name: Bring the engine files
+        basedOnDependencyAnalysis: false
+        script: |
+          mkdir -p "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+          cp "$SRCROOT/../app/build/phone-files/"* "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/"

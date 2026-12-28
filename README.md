@@ -1,6 +1,6 @@
 # Tsukuri
 
-Tsukuri is an app for making and testing sources in the Inkstone format, on a computer or an Android phone.
+Tsukuri is an app for making and testing sources in the Inkstone format, on a computer, an Android phone or an iPhone.
 You open a repository folder, edit or build sources, run them, and check that they still work.
 
 Tsukuri ships no sources and names no sites. You bring your own repository.
@@ -21,6 +21,9 @@ It runs on the Hashiri engine, which lives in its own repository and is built ne
   which runs anywhere with no Tsukuri needed.
 - **Repair**: when a site changes, Tsukuri finds which part broke, reads the site again and mends only that part.
   You see each change before it is used.
+- **Extension**: open an extension made of Java code from its JAR, or install one, some or all from a list on the web. The list shows what is new, installed or has an update, by language. This is for testing only, for now.
+  Hashiri turns its code into JavaScript, so it runs in the Playground, the console settings and the checks like a source.
+  It can not be edited here. See [Extensions in a JAR](#extensions-in-a-jar).
 - **Playground**: run any method of a source and see the result drawn and as JSON.
   Bad fields are marked, and an error line opens the editor at that line.
 
@@ -54,21 +57,22 @@ It runs on the Hashiri engine, which lives in its own repository and is built ne
 | macOS on Apple chips | DMG | WebKit, already on the Mac | Not yet |
 | Linux, Debian and Ubuntu | DEB | WebKitGTK, see below | Not yet |
 | Android 8 and newer | None yet, build it yourself | Android System WebView, already on the phone | On an emulator |
+| iPhone and iPad, iOS 15 and newer | None yet, build it on a Mac | WebKit, already on the phone | Not yet |
 
 Mac and Linux builds come from the GitHub build. They have not been run on a real Mac or Linux computer yet.
 
 ## On a phone
 
-The Android app has the same screens: reading a site by itself, blocks, repair, the editor, the playground, checks, network, console and selector tester.
+The Android and iPhone apps have the same screens: reading a site by itself, blocks, repair, the editor, the playground, checks, network, console and selector tester.
 Pages open inside the app, where you tap a part to pick it and hold it to see every choice.
 
 What is different:
 
-- A folder you open is copied into Tsukuri, since Android gives no plain access to it. Share sends it back out as a zip.
+- A folder you open is copied into Tsukuri, since a phone gives no plain access to it. Share sends it back out as a zip.
 - There is no git, no command line and no MCP server. Get from a link works, and downloads the files.
 - A bot check opens as a page inside the app. Pass it, then press Done.
 - Scheduled checks run only while Tsukuri is open.
-- Android asks once before Tsukuri may reach sites on your home network.
+- The phone asks once before Tsukuri may reach sites on your home network.
 
 ## Install
 
@@ -101,9 +105,39 @@ Your settings and saved runs live here:
 | Mac | `~/Library/Application Support/Tsukuri` |
 | Linux | `~/.config/tsukuri` |
 
-Repositories you get through Tsukuri go to `~/Tsukuri` unless you pick another folder.
+## Your files
+
+What you get or make goes into the Tsukuri folder, which is `~/Tsukuri` unless you pick another one in Settings, Files and data. On a phone it is the folder Tsukuri has on the shared storage, and on an iPhone it shows in the Files app.
+
+| Folder | What goes in |
+| --- | --- |
+| `Repositories` | Repositories you downloaded |
+| `Sources` | Sources on their own, each in a folder with its `index.js` |
+| `Extensions` | Extensions in a JAR |
+
+You do not have to keep to these folders. Tsukuri finds repositories, sources and extensions up to five folders deep, wherever you put them, and shows them under Your files on the Start page. There you can make folders and move things. What you moved keeps its place in the recent list, its saved runs and where it was downloaded from.
+
+- Files from before stay where they are. Tidy up puts everything that is not in a folder yet into the folder of its kind.
+- What already lies in a folder of yours is never moved by Tidy up, and nothing is ever written over.
+- Do not want the three folders? Turn off Sort new things into folders in Settings.
 
 On a Mac every Ctrl key in this file is Cmd.
+
+## Extensions in a JAR
+
+This part is for testing only, for now. Most extensions work, some do not, and how it behaves can change.
+
+An extension is a program somebody else wrote, so Tsukuri checks it before any of its code runs.
+
+- It has to be signed, and nothing in it may have changed since. Otherwise it is refused with the reason.
+- The first time you open one by a new signer, Tsukuri shows the key and asks. No key is trusted from the start.
+- A list on the web can name the key it uses. Tsukuri then says if the extension really has that key.
+- Settings, Engine lists the signers you trust, and has the switch for the check. With the check off any JAR runs.
+
+An extension that opens web pages needs the hidden browser, which has its switch in Settings, Engine.
+
+Tsukuri comes with no list and no extension. Downloaded ones go into the `Extensions` folder of your Tsukuri folder.
+In a terminal a JAR works in place of `<file>`, once you have trusted its signer in the window.
 
 ## Command line
 
@@ -126,6 +160,7 @@ tsukuri check <repo|file> <id> [--quick]
 tsukuri check-all <repo> [--parallel 8] [--quick] [--only a,b] [--alert]
 tsukuri select <url> <css selector> [--attr href] [--repo <repo> --source <id>]
 tsukuri history [repo] [--last 10]
+tsukuri files [--tidy]
 tsukuri get <github page | owner/name | link> [--into <folder>]
 tsukuri update <repo>
 tsukuri render <url> [--wait css] [--script js] [--html]
@@ -286,6 +321,8 @@ Other tasks:
 | `:android:assembleDebug` | A test APK in `android/build/outputs/apk/debug`. |
 
 Each system can only build its own package. The APK builds on all of them, with the Android SDK installed and its path in `local.properties` of both folders.
+
+For iPhone you need a Mac with Xcode and XcodeGen. Run `xcodegen` in the `ios` folder, open `Tsukuri.xcodeproj` and pick your own team to put it on a phone.
 
 The version comes from `app.version` in `gradle.properties`.
 A Mac bundle needs a first number above zero, so a 0.x version is written as 1.0.0 inside the bundle. The app still shows the real version.

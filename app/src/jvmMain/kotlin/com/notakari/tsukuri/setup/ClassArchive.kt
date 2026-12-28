@@ -7,14 +7,14 @@ import com.notakari.tsukuri.ui.AppState
 import com.notakari.tsukuri.ui.Screen
 import com.notakari.tsukuri.ui.Shell
 import com.notakari.tsukuri.ui.TsukuriTheme
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.system.exitProcess
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 private const val Name = "tsukuri.jsa"
 

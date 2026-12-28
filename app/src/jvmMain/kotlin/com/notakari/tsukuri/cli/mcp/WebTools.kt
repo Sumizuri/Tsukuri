@@ -1,25 +1,26 @@
 package com.notakari.tsukuri.cli.mcp
 
+import com.fleeksoft.ksoup.Ksoup
 import com.notakari.hashiri.browser.RenderRequest
 import com.notakari.hashiri.net.HostRules
 import com.notakari.hashiri.net.HttpRequest
 import com.notakari.hashiri.net.SourceHttp
-import com.notakari.tsukuri.core.Tools
 import com.notakari.tsukuri.core.Browser
 import com.notakari.tsukuri.core.Engine
+import com.notakari.tsukuri.core.Kind
 import com.notakari.tsukuri.core.PrefsStore
 import com.notakari.tsukuri.core.RepoFetch
+import com.notakari.tsukuri.core.Shelves
+import com.notakari.tsukuri.core.Tools
 import com.notakari.tsukuri.core.Workspaces
 import com.notakari.tsukuri.core.blocks.SearchFinder
-import com.notakari.tsukuri.core.repoFolder
+import java.io.File
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
-import org.jsoup.Jsoup
-import java.io.File
-import kotlin.time.Duration.Companion.seconds
 
 // Tools that look at sites the way a source does, and that get repositories.
 object WebTools {
@@ -61,7 +62,7 @@ object WebTools {
             val url = a.text("url")
             Engine.transport().use { transport ->
                 val page = SourceHttp("mcp", transport, HostRules(null)).send(HttpRequest(url))
-                val found = SearchFinder.find(Jsoup.parse(page.data, page.url), page.url)
+                val found = SearchFinder.find(Ksoup.parse(page.data, page.url), page.url)
                 if (found == null) fail("No search form or search action found on ${page.url}") else okText(found)
             }
         },
@@ -106,7 +107,7 @@ object WebTools {
             text("link", "A GitHub page, owner/name, or a published site with versioning.json")
             text("into", "The folder to put it in. Tsukuri's repository folder by default.", required = false)
         }) { a ->
-            val parent = a.optional("into")?.let(::File) ?: PrefsStore.now.repoFolder
+            val parent = a.optional("into")?.let(::File) ?: Shelves.folder(Kind.Repository)
             val folder = Engine.transport().use { transport -> RepoFetch.get(transport, a.text("link"), parent) { line -> log("info", line) } }
             PrefsStore.remember(folder.absolutePath)
             okText("Saved to ${folder.path}")

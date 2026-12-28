@@ -1,5 +1,6 @@
 package com.notakari.tsukuri.cli
 
+import com.notakari.hashiri.repo.RepoFolder
 import com.notakari.tsukuri.core.auto.Auto
 import com.notakari.tsukuri.core.auto.Memory
 import com.notakari.tsukuri.core.auto.SiteReport
@@ -8,14 +9,13 @@ import com.notakari.tsukuri.core.blocks.BlockFiles
 import com.notakari.tsukuri.core.blocks.BlockJson
 import com.notakari.tsukuri.core.blocks.BlockSource
 import com.notakari.tsukuri.core.blocks.NewFromSite
-import com.notakari.hashiri.repo.RepoFolder
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import java.io.File
 
 // tsukuri blocks auto: reads a whole site by itself and makes a source of blocks from it.
 object AutoCli {

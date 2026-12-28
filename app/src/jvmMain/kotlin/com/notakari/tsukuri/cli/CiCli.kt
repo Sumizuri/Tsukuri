@@ -9,12 +9,12 @@ import com.notakari.hashiri.runtime.SyntaxCheck
 import com.notakari.tsukuri.core.CheckAll
 import com.notakari.tsukuri.core.Git
 import com.notakari.tsukuri.core.RowStatus
+import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import java.io.File
 
 // tsukuri ci: file checks and source checks for a repository, with output GitHub Actions and test reports read.
 object CiCli {

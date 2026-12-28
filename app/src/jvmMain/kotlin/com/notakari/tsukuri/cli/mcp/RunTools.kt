@@ -8,12 +8,12 @@ import com.notakari.hashiri.repo.SourceEntry
 import com.notakari.hashiri.shape.Issue
 import com.notakari.hashiri.shape.ShapeCheck
 import com.notakari.tsukuri.core.Answer
-import com.notakari.tsukuri.core.Tools
 import com.notakari.tsukuri.core.CheckAll
 import com.notakari.tsukuri.core.Engine
 import com.notakari.tsukuri.core.History
 import com.notakari.tsukuri.core.RowStatus
 import com.notakari.tsukuri.core.SourceStore
+import com.notakari.tsukuri.core.Tools
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -162,7 +162,7 @@ object RunTools {
         val transport = Engine.transport()
         var done = 0
         val report = try {
-            SourceCheck(source.entry, source.code, Engine.options(transport), if (a.bool("quick")) CheckDepth.Quick else CheckDepth.Full, source.hashMatches()) { step ->
+            SourceCheck(source.entry, source.body(com.notakari.tsukuri.core.Extensions.signers()), Engine.options(transport), if (a.bool("quick")) CheckDepth.Quick else CheckDepth.Full, source.hashMatches()) { step ->
                 done++
                 progress(done, 0, "${step.name}: ${step.outcome.name.lowercase()}")
             }.run()

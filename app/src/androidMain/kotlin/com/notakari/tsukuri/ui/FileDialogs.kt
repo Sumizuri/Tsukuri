@@ -12,16 +12,15 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
 import com.notakari.tsukuri.core.AndroidSystem
-import com.notakari.tsukuri.core.Platform
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import com.notakari.tsukuri.core.Shelves
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // The pickers of Android, which belong to the open window. Android gives no plain folders, so what is picked is copied into the app's own folder.
 class FileDialogs(private val activity: ComponentActivity) {
@@ -84,12 +83,12 @@ class FileDialogs(private val activity: ComponentActivity) {
     }
 
     private fun copyThen(then: (File) -> Unit, copy: suspend () -> File?) {
-        copied.value = 0
+        filesCopied.value = 0
         activity.lifecycleScope.launch {
             val got = try {
                 withContext(Dispatchers.IO) { runCatching { copy() }.getOrNull() }
             } finally {
-                copied.value = null
+                filesCopied.value = null
             }
             got?.let(then)
         }
@@ -102,12 +101,9 @@ class FileDialogs(private val activity: ComponentActivity) {
     // A name from another app is never trusted as a path.
     private fun safe(name: String): String = name.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_").trim('.', ' ').ifEmpty { "file" }
 
-    private fun fresh(parent: File, name: String): File = generateSequence(1) { it + 1 }.map { n -> File(parent, if (n == 1) name else "$name-$n") }.first { !it.exists() }
-
     private fun copyFile(uri: Uri): File? {
-        val name = safe(nameOf(uri))
-        val place = fresh(Platform.workspace, name.substringBeforeLast('.')).apply { mkdirs() }
-        val out = File(place, name)
+        val name = nameOf(uri)
+        val out = Shelves.landing(name)
         activity.contentResolver.openInputStream(uri)?.use { from -> out.outputStream().use(from::copyTo) } ?: return null
         return out
     }
@@ -115,9 +111,9 @@ class FileDialogs(private val activity: ComponentActivity) {
     // Android answers each file slowly but many at once, so several folders are read side by side.
     private suspend fun copyFolder(tree: Uri): File {
         val root = DocumentsContract.getTreeDocumentId(tree)
-        val place = fresh(Platform.workspace, safe(root.substringAfterLast(':').substringAfterLast('/')))
+        val place = Shelves.landingFolder(root.substringAfterLast(':').substringAfterLast('/'))
         withContext(Dispatchers.IO.limitedParallelism(8)) { copyInto(tree, root, place) }
-        return place
+        return Shelves.settle(place)
     }
 
     private fun CoroutineScope.copyInto(tree: Uri, id: String, place: File) {
@@ -132,7 +128,7 @@ class FileDialogs(private val activity: ComponentActivity) {
                 launch {
                     if (folder) return@launch copyInto(tree, child, File(place, name))
                     activity.contentResolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, child))?.use { from -> File(place, name).outputStream().use(from::copyTo) }
-                    copied.update { (it ?: 0) + 1 }
+                    filesCopied.update { (it ?: 0) + 1 }
                 }
             }
         }
@@ -154,9 +150,6 @@ class FileDialogs(private val activity: ComponentActivity) {
     companion object {
         internal var current: FileDialogs? = null
             private set
-
-        // How many files are copied so far while a pick is being taken in, or null.
-        val copied = MutableStateFlow<Int?>(null)
     }
 }
 

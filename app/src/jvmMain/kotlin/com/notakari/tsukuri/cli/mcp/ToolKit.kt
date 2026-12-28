@@ -3,6 +3,7 @@ package com.notakari.tsukuri.cli.mcp
 import com.notakari.hashiri.repo.RepoFolder
 import com.notakari.tsukuri.core.Answer
 import com.notakari.tsukuri.core.PrefsStore
+import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -15,7 +16,6 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import java.io.File
 
 // What a tool needs to be allowed. Settings turn the last three on or off.
 enum class Need(val setting: String) {

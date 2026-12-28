@@ -1,4 +1,4 @@
-# Builds Tsukuri on Windows, Mac and Linux. A tag like v0.2.0 or 0.2.0 also puts the three files on a release, with notes of the pull requests since the last one.
+# Builds Tsukuri on Windows, Mac and Linux, and for iPhone. A tag like v0.2.0 or 0.2.0 also puts every file on a release, with notes of the pull requests since the last one.
 name: Build
 
 on:
@@ -109,6 +109,62 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: Tsukuri-${{ matrix.name }}
+          path: out/*
+          if-no-files-found: error
+
+      - name: Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes || true
+          gh release upload "$GITHUB_REF_NAME" out/* -R "$GITHUB_REPOSITORY" --clobber
+
+  # The iPhone app without a signature, which each person signs with their own Apple ID while installing it.
+  iphone:
+    name: iPhone
+    runs-on: macos-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: tsukuri
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/hashiri
+          token: ${{ secrets.HASHIRI_TOKEN || github.token }}
+          path: hashiri
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Project
+        working-directory: tsukuri/ios
+        run: |
+          brew install xcodegen
+          xcodegen
+
+      - name: Build
+        working-directory: tsukuri/ios
+        run: |
+          version=$(grep "^app.version=" ../gradle.properties | cut -d= -f2 | tr -d "\r")
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; fi
+          xcodebuild -project Tsukuri.xcodeproj -scheme Tsukuri -configuration Release -sdk iphoneos -derivedDataPath build \
+            MARKETING_VERSION="$version" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          app=build/Build/Products/Release-iphoneos/Tsukuri.app
+          test -f "$app/java-parts.zip" && test -f "$app/java-starter.bin"
+          mkdir -p Payload ../../out
+          cp -r "$app" Payload/
+          zip -qry "../../out/Tsukuri-$version-iphone-unsigned.ipa" Payload
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Tsukuri-iPhone
           path: out/*
           if-no-files-found: error
 

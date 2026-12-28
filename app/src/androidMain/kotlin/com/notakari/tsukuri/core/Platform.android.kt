@@ -13,13 +13,14 @@ import android.os.Build
 import android.webkit.WebView
 import com.notakari.hashiri.browser.BrowserBroker
 import com.notakari.hashiri.browser.WebViewRenderPageFactory
+import com.notakari.hashiri.jar.PictureTool
 import com.notakari.tsukuri.core.auto.Shade
 import com.notakari.tsukuri.core.blocks.PickWindow
+import java.io.File
+import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.io.File
-import kotlin.coroutines.resume
 
 // The app itself, which files, notices and web views are asked from. Set before anything else runs.
 @SuppressLint("StaticFieldLeak")
@@ -48,10 +49,17 @@ object AndroidSystem {
 actual object Platform {
     actual val phone: Boolean = true
 
+    actual val mac: Boolean = false
+
     actual val data: File get() = AndroidSystem.app.filesDir
 
     // The app's folder on the shared storage, which a cable to a computer can reach.
-    actual val workspace: File get() = File(AndroidSystem.app.getExternalFilesDir(null) ?: AndroidSystem.app.filesDir, "repos").apply { mkdirs() }
+    // An older version called it repos, and what is in there stays.
+    actual val workspace: File
+        get() {
+            val home = AndroidSystem.app.getExternalFilesDir(null) ?: AndroidSystem.app.filesDir
+            return File(home, "repos").takeIf { !it.list().isNullOrEmpty() } ?: File(home, "Tsukuri").apply { mkdirs() }
+        }
 
     actual val version: String
         get() = runCatching { AndroidSystem.app.packageManager.getPackageInfo(AndroidSystem.app.packageName, 0).versionName }.getOrNull() ?: "dev build"
@@ -83,6 +91,8 @@ actual object Platform {
     actual fun asPng(bytes: ByteArray): ByteArray? = null
 
     actual val showsEveryPicture: Boolean = true
+
+    actual val pictures: PictureTool? = null
 }
 
 // A phone has no trash for the files of an app, so Tsukuri keeps its own.

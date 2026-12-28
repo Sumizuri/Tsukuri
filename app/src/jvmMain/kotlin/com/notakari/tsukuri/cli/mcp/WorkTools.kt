@@ -1,15 +1,15 @@
 package com.notakari.tsukuri.cli.mcp
 
-import com.notakari.tsukuri.core.Answer
 import com.notakari.tsukuri.cli.BlocksCli
+import com.notakari.tsukuri.core.Answer
 import com.notakari.tsukuri.core.Git
 import com.notakari.tsukuri.core.GitResult
-import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.PrintStream
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 // Git and block source tools.
 object WorkTools {

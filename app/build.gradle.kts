@@ -39,8 +39,15 @@ plugins {
 kotlin {
     jvmToolchain(21)
     jvm()
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "TsukuriShared"
+            isStatic = true
+            binaryOption("bundleId", "com.notakari.tsukuri.shared")
+        }
+    }
 
-    // The desktop and Android both run on Java, so nearly all of Tsukuri is written once in jvmSharedMain.
+    // Nearly all of Tsukuri is written once in commonMain. What the desktop and Android do alike with Java is in jvmSharedMain.
     @OptIn(ExperimentalKotlinGradlePluginApi::class)
     applyDefaultHierarchyTemplate {
         common {
@@ -53,6 +60,7 @@ kotlin {
 
     compilerOptions {
         freeCompilerArgs.add("-Xexpect-actual-classes")
+        optIn.addAll("kotlin.uuid.ExperimentalUuidApi", "kotlin.io.encoding.ExperimentalEncodingApi")
     }
 
     android {
@@ -79,10 +87,13 @@ kotlin {
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor)
             implementation(libs.kotlinx.serialization.json)
+            implementation(libs.ksoup)
+        }
+        iosMain.dependencies {
+            implementation(libs.ktor.client.darwin)
         }
         getByName("jvmSharedMain").dependencies {
             implementation(libs.ktor.client.okhttp)
-            implementation(libs.jsoup)
         }
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
@@ -97,6 +108,14 @@ kotlin {
             runtimeOnly("org.slf4j:slf4j-nop:2.0.17")
         }
     }
+}
+
+// The two files the engine needs beside the iPhone app, since a library can not carry files there.
+val phoneFiles = tasks.register<Sync>("phoneFiles") {
+    val engine = gradle.includedBuild("hashiri")
+    dependsOn(engine.task(":slimJavaParts"), engine.task(":makeStarter"))
+    from(engine.projectDir.resolve("build/generated/javaParts/hashiri"), engine.projectDir.resolve("build/generated/javaStarter/hashiri"))
+    into(layout.buildDirectory.dir("phone-files"))
 }
 
 compose.desktop {

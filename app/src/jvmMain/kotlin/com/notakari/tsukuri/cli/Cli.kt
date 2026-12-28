@@ -1,35 +1,36 @@
 package com.notakari.tsukuri.cli
 
+import com.notakari.hashiri.browser.RenderRequest
 import com.notakari.hashiri.check.CheckDepth
 import com.notakari.hashiri.check.Outcome
 import com.notakari.hashiri.check.SourceCheck
 import com.notakari.hashiri.check.SourceReport
 import com.notakari.hashiri.repo.SourceEntry
 import com.notakari.tsukuri.cli.mcp.Mcp
-import com.notakari.tsukuri.core.Tools
+import com.notakari.tsukuri.core.Browser
 import com.notakari.tsukuri.core.CheckAll
 import com.notakari.tsukuri.core.Engine
 import com.notakari.tsukuri.core.History
+import com.notakari.tsukuri.core.Kind
+import com.notakari.tsukuri.core.PrefsStore
 import com.notakari.tsukuri.core.RepoFetch
 import com.notakari.tsukuri.core.RepoTools
-import com.notakari.tsukuri.core.Browser
-import com.notakari.hashiri.browser.RenderRequest
-import kotlin.time.Duration.Companion.seconds
-import com.notakari.tsukuri.core.Workspaces
-import com.notakari.tsukuri.core.repoFolder
-import com.notakari.tsukuri.core.SourceFiles
-import com.notakari.tsukuri.core.PrefsStore
 import com.notakari.tsukuri.core.RowStatus
+import com.notakari.tsukuri.core.Shelves
+import com.notakari.tsukuri.core.SourceFiles
+import com.notakari.tsukuri.core.Tools
+import com.notakari.tsukuri.core.Workspaces
+import java.io.File
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
-import java.io.File
 
 // The tsukuri command: the same checks as the window, for terminals, scripts and AI tools.
 object Cli {
     private val json = Json { prettyPrint = true; encodeDefaults = true }
-    private val valued = setOf("parallel", "only", "attr", "source", "repo", "last", "into", "script", "wait")
+    private val valued = setOf("parallel", "only", "attr", "source", "repo", "last", "into", "script", "wait", "find", "lang")
 
     fun run(args: Array<String>): Int {
         when (args.firstOrNull()) {
@@ -54,7 +55,9 @@ object Cli {
                 "check-all" -> checkAll(words, flags)
                 "select" -> select(words, flags)
                 "history" -> history(words, flags)
+                "files" -> files(flags)
                 "get" -> getRepo(words, flags)
+                "extensions" -> ExtensionCli.run(need(words, 1, "a link to a list"), flags.value("find"), flags.value("lang"), !flags.has("no-adult"), flags.has("install"))
                 "update" -> updateRepo(words)
                 "hashes" -> hashes(words, flags)
                 "render" -> render(words, flags)
@@ -97,7 +100,7 @@ object Cli {
         val source = Tools.source(need(words, 1, "a repo folder or file"), need(words, 2, "a source id"))
         val depth = if (flags.has("quick")) CheckDepth.Quick else CheckDepth.Full
         val transport = Engine.transport()
-        val report = SourceCheck(source.entry, source.code, Engine.options(transport), depth, source.hashMatches()) { step ->
+        val report = SourceCheck(source.entry, source.body(com.notakari.tsukuri.core.Extensions.signers()), Engine.options(transport), depth, source.hashMatches()) { step ->
             if (!flags.json) println("${mark(step.outcome)} ${step.name.padEnd(22)} ${step.detail}")
         }.run()
         transport.close()
@@ -141,9 +144,21 @@ object Cli {
         if (answer.ok) 0 else 1
     }
 
+    private fun files(flags: Flags): Int {
+        if (flags.has("tidy")) {
+            val done = Shelves.tidy(Shelves.look().items)
+            done.files.forEach { (from, to) -> println("Moved ${from.path} to ${to.path}") }
+            done.stuck.forEach { println("Could not move $it") }
+        }
+        val found = Shelves.look()
+        println(Shelves.root.path)
+        found.items.forEach { println("${it.kind.name.lowercase().padEnd(12)} ${it.place.ifEmpty { "(loose)" }.padEnd(24)} ${it.file.name}") }
+        return 0
+    }
+
     private fun getRepo(words: List<String>, flags: Flags): Int = runBlocking {
         val url = need(words, 1, "a GitHub project or a link")
-        val parent = flags.value("into")?.let { File(it) } ?: PrefsStore.now.repoFolder
+        val parent = flags.value("into")?.let { File(it) } ?: Shelves.folder(Kind.Repository)
         val folder = Engine.transport().use { transport -> RepoFetch.get(transport, url, parent) { System.err.println(it) } }
         PrefsStore.remember(folder.absolutePath)
         println("Saved to ${folder.path}")
@@ -239,6 +254,7 @@ object Cli {
             |  tsukuri check <repo|file> <id> [--quick]
             |  tsukuri check-all <repo> [--parallel 8] [--quick] [--only a,b] [--alert]
             |  tsukuri select <url> <css selector> [--attr href] [--repo <repo> --source <id>]
+            |  tsukuri files [--tidy]                    list what is in the Tsukuri folder, or put loose things into folders
             |  tsukuri history [repo] [--last 10]
             |  tsukuri get <github page | owner/name | link> [--into <folder>]   download a repository as your own folder
             |  tsukuri update <repo>                     update a downloaded repository, keeping your edits
@@ -247,6 +263,7 @@ object Cli {
             |  tsukuri hashes <repo> [--fix]              list sources whose sha256 is out of date, or write new ones
             |  tsukuri delete <repo> <id> --yes          move a source to the trash and out of versioning.json
             |  tsukuri mcp                               local MCP server on stdin and stdout
+            |${ExtensionCli.help}
             |${AiCli.help}
             |${CiCli.help}
             |${BlocksCli.help}

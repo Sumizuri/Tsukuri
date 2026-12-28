@@ -1,16 +1,19 @@
 package com.notakari.tsukuri.core
 
+import com.notakari.hashiri.jar.PictureTool
 import com.notakari.tsukuri.core.auto.Shade
+import java.io.File
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
-import java.io.File
 
 actual object Platform {
     actual val phone: Boolean = false
+
+    actual val mac: Boolean = System.getProperty("os.name").lowercase().contains("mac")
 
     actual val data: File by lazy {
         val os = System.getProperty("os.name").lowercase()
@@ -47,4 +50,6 @@ actual object Platform {
     }.getOrNull()
 
     actual val showsEveryPicture: Boolean = false
+
+    actual val pictures: PictureTool? = null
 }
