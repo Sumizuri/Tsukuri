@@ -56,7 +56,7 @@ It runs on the Hashiri engine, which lives in its own repository and is built ne
 | Windows 10 and 11 | Setup file | WebView2, already on Windows | Yes |
 | macOS on Apple chips | DMG | WebKit, already on the Mac | Not yet |
 | Linux, Debian and Ubuntu | DEB | WebKitGTK, see below | Not yet |
-| Android 8 and newer | None yet, build it yourself | Android System WebView, already on the phone | On an emulator |
+| Android 8 and newer | Test APK from each GitHub build | Android System WebView, already on the phone | On an emulator |
 | iPhone and iPad, iOS 15 and newer | None yet, build it on a Mac | WebKit, already on the phone | Not yet |
 
 Mac and Linux builds come from the GitHub build. They have not been run on a real Mac or Linux computer yet.
