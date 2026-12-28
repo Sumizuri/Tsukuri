@@ -131,7 +131,7 @@ An extension is a program somebody else wrote, so Tsukuri checks it before any o
 
 - It has to be signed, and nothing in it may have changed since. Otherwise it is refused with the reason.
 - The first time you open one by a new signer, Tsukuri shows the key and asks. No key is trusted from the start.
-- A list on the web can name the key it uses. Tsukuri then says if the extension really has that key.
+- A list on the web can be the JSON file (`index.json`) or the packed one (`index.pb`). It can name the key it uses. Tsukuri then says if the extension really has that key.
 - Settings, Engine lists the signers you trust, and has the switch for the check. With the check off any JAR runs.
 
 An extension that opens web pages needs the hidden browser, which has its switch in Settings, Engine.

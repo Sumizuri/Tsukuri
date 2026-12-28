@@ -70,7 +70,7 @@ class SourceSession(val source: LocalSource, private val console: ConsoleLog, pr
     }
 
     private suspend fun loadLocked(): InkstoneSource? {
-        val body = source.body(Extensions.signers()) ?: return null.also { state.value = LoadState.Broken("${source.file?.name ?: "index.js"} is missing", null) }
+        val body = Extensions.body(source) ?: return null.also { state.value = LoadState.Broken("${source.file?.name ?: "index.js"} is missing", null) }
         state.value = LoadState.Loading
         loadedStamp = fileStamp
         return when (val made = InkstoneSource.open(source.entry, body, Engine.options(transport, console, network))) {

@@ -177,7 +177,7 @@ object Tools {
         val console = ConsoleLog()
         val requests = Requests()
         val transport = Engine.transport()
-        val body = source.body(Extensions.signers()) ?: return Answer(false, "index.js is missing", "{\"ok\":false,\"error\":\"index.js is missing\"}").also { transport.close() }
+        val body = Extensions.body(source) ?: return Answer(false, "index.js is missing", "{\"ok\":false,\"error\":\"index.js is missing\"}").also { transport.close() }
         val js = when (val made = InkstoneSource.open(source.entry, body, Engine.options(transport, console, requests))) {
             is Reply.Ok -> made.value
             is Reply.Problem -> {

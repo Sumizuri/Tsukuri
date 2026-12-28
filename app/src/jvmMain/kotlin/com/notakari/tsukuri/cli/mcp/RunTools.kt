@@ -162,7 +162,7 @@ object RunTools {
         val transport = Engine.transport()
         var done = 0
         val report = try {
-            SourceCheck(source.entry, source.body(com.notakari.tsukuri.core.Extensions.signers()), Engine.options(transport), if (a.bool("quick")) CheckDepth.Quick else CheckDepth.Full, source.hashMatches()) { step ->
+            SourceCheck(source.entry, com.notakari.tsukuri.core.Extensions.body(source), Engine.options(transport), if (a.bool("quick")) CheckDepth.Quick else CheckDepth.Full, source.hashMatches()) { step ->
                 done++
                 progress(done, 0, "${step.name}: ${step.outcome.name.lowercase()}")
             }.run()

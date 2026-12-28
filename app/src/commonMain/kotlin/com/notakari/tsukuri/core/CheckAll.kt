@@ -80,7 +80,7 @@ class CheckAll(private val scope: CoroutineScope = CoroutineScope(SupervisorJob(
                 retryFailed = prefs.retryFailed,
                 sourceTimeoutMillis = prefs.sourceTimeoutSeconds.coerceIn(30, 1800) * 1000L,
             )
-            val jobs = sources.map { CheckJob(it.entry, it.body(Extensions.signers()), it.hashMatches()) }
+            val jobs = sources.map { CheckJob(it.entry, Extensions.body(it), it.hashMatches()) }
             try {
                 CheckRunner({ Engine.options(transport) }, settings).run(jobs, listener(before))
             } finally {

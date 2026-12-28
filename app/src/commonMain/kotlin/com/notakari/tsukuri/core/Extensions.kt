@@ -1,10 +1,12 @@
 package com.notakari.tsukuri.core
 
 import com.notakari.hashiri.files.*
+import com.notakari.hashiri.jar.JarBody
 import com.notakari.hashiri.jar.JarInfo
+import com.notakari.hashiri.jar.JarOptions
 import com.notakari.hashiri.jar.JarSignature
+import com.notakari.hashiri.jar.Shelf
 import com.notakari.hashiri.repo.LocalSource
-import com.notakari.hashiri.runtime.Shelf
 import com.notakari.hashiri.runtime.SourceLoadException
 import com.notakari.hashiri.source.SourceBody
 
@@ -22,6 +24,11 @@ object Extensions {
 
     fun forget(signer: String) = PrefsStore.update { p -> p.copy(trustedSigners = p.trustedSigners - signer) }
 
+    // What a source runs from, whether it is a file of the format or an extension. Null when its file is missing.
+    fun body(source: LocalSource): SourceBody? = if (source.isJar) source.file?.takeIf { it.isFile }?.let { body(it.readBytes()) } else source.body()
+
+    private fun body(jar: ByteArray) = JarBody(jar, signers(), JarOptions(Platform.pictures, Kept, PrefsStore.now.checkSigners))
+
     // Lists the sources inside. Who signed it is known before any of its code runs.
     suspend fun open(file: File): Opened = try {
         require(file.isFile) { "${file.path} is not there any more" }
@@ -31,7 +38,7 @@ object Extensions {
             val found = JarSignature.signers(jar)
             if (found.none { it in signers() }) throw StrangerException(file, info, found)
         }
-        val entries = Engine.transport().use { info.sources(SourceBody.Extension(jar, signers()), Engine.options(it)) }
+        val entries = Engine.transport().use { info.sources(body(jar), Engine.options(it)) }
         Opened(file, info.name, entries.map { LocalSource(it, file) }, null)
     } catch (error: SourceLoadException) {
         throw IllegalArgumentException("${file.name} was not started: ${error.message}", error)

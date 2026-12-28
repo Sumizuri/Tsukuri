@@ -100,7 +100,7 @@ object Cli {
         val source = Tools.source(need(words, 1, "a repo folder or file"), need(words, 2, "a source id"))
         val depth = if (flags.has("quick")) CheckDepth.Quick else CheckDepth.Full
         val transport = Engine.transport()
-        val report = SourceCheck(source.entry, source.body(com.notakari.tsukuri.core.Extensions.signers()), Engine.options(transport), depth, source.hashMatches()) { step ->
+        val report = SourceCheck(source.entry, com.notakari.tsukuri.core.Extensions.body(source), Engine.options(transport), depth, source.hashMatches()) { step ->
             if (!flags.json) println("${mark(step.outcome)} ${step.name.padEnd(22)} ${step.detail}")
         }.run()
         transport.close()

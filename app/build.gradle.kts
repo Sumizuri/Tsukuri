@@ -79,6 +79,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation("com.notakari:hashiri")
+            implementation("com.notakari:hashiri-jar")
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.ui)
@@ -113,8 +114,8 @@ kotlin {
 // The two files the engine needs beside the iPhone app, since a library can not carry files there.
 val phoneFiles = tasks.register<Sync>("phoneFiles") {
     val engine = gradle.includedBuild("hashiri")
-    dependsOn(engine.task(":slimJavaParts"), engine.task(":makeStarter"))
-    from(engine.projectDir.resolve("build/generated/javaParts/hashiri"), engine.projectDir.resolve("build/generated/javaStarter/hashiri"))
+    dependsOn(engine.task(":hashiri-jar:slimJavaParts"), engine.task(":hashiri-jar:makeStarter"))
+    from(engine.projectDir.resolve("jar/build/generated/javaParts/hashiri"), engine.projectDir.resolve("jar/build/generated/javaStarter/hashiri"))
     into(layout.buildDirectory.dir("phone-files"))
 }
 

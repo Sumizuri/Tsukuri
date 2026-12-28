@@ -22,9 +22,6 @@ object Engine {
             giveAtob = prefs.actLike == "boundless",
             callTimeoutMillis = prefs.callTimeoutSeconds.coerceIn(5, 600) * 1000L,
             browser = if (prefs.useBrowser) Browser.broker else null,
-            pictures = Platform.pictures,
-            checkJars = prefs.checkSigners,
-            shelf = Extensions.Kept,
         )
     }
 
