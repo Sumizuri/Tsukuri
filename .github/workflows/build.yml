@@ -1,4 +1,4 @@
-# Builds Tsukuri on Windows, Mac and Linux, and for Android and iPhone. A tag like v0.2.0 or 0.2.0 also puts every file on a release, with notes of the pull requests since the last one.
+# Builds Tsukuri on Windows, Mac and Linux, and for Android and iPhone. A tag like v0.2.0 or 0.2.0 also makes a release once every file is built, with notes of the pull requests since the last one.
 name: Build
 
 on:
@@ -8,45 +8,34 @@ on:
   pull_request:
   workflow_dispatch:
 
+# A newer push stops the build of the one before it. The build of a release always finishes.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+# Only the job that makes the release may write.
 permissions:
-  contents: write
+  contents: read
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   build:
-    name: ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
+    name: ${{ matrix.system }}
+    runs-on: ${{ matrix.system == 'Windows' && 'windows-latest' || matrix.system == 'Mac' && 'macos-latest' || 'ubuntu-latest' }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: Windows
-            os: windows-latest
-            task: ":app:packageSetup"
-            files: tsukuri/app/build/installer/*.exe
-            out: setup.exe
-          - name: Mac
-            os: macos-latest
-            task: ":app:packageDmg"
-            files: tsukuri/app/build/compose/binaries/main/dmg/*.dmg
-            out: mac-arm64.dmg
-          - name: Linux
-            os: ubuntu-latest
-            task: ":app:packageDeb"
-            files: tsukuri/app/build/compose/binaries/main/deb/*.deb
-            out: linux-amd64.deb
-    defaults:
-      run:
-        shell: bash
+        # Macs are few, so a pull request leaves them out. The iPhone code is checked on Linux for it.
+        system: ${{ fromJSON(github.event_name == 'pull_request' && '["Windows", "Linux"]' || '["Windows", "Mac", "Linux"]') }}
     steps:
-      # Tsukuri builds Hashiri from the folder beside it.
+      # The engine comes along as a submodule, at the commit this version was made with.
       - uses: actions/checkout@v7
         with:
-          path: tsukuri
-      - uses: actions/checkout@v7
-        with:
-          repository: ${{ github.repository_owner }}/hashiri
-          token: ${{ secrets.HASHIRI_TOKEN || github.token }}
-          path: hashiri
+          submodules: true
 
       - uses: actions/setup-java@v6
         with:
@@ -67,24 +56,29 @@ jobs:
       # The files and the app carry the version of the tag, whatever gradle.properties says.
       - name: Version from the tag
         if: github.ref_type == 'tag'
-        working-directory: tsukuri
         run: |
           export VERSION="${GITHUB_REF_NAME#v}"
           perl -pi -e 's/^app\.version=[^\r\n]*/app.version=$ENV{VERSION}/' gradle.properties
           grep "^app.version=" gradle.properties
 
       - name: Build
-        working-directory: tsukuri
-        # Run through bash, so a gradlew committed from Windows without the run mark still works.
-        run: bash ./gradlew :app:createDistributable ${{ matrix.task }} --no-daemon --stacktrace
-
-      # The built app must answer on the command line and as an MCP server.
-      - name: Smoke test
         run: |
           case "$RUNNER_OS" in
-            Windows) app="tsukuri/app/build/compose/binaries/main/app/Tsukuri/Tsukuri.exe" ;;
-            macOS) app="tsukuri/app/build/compose/binaries/main/app/Tsukuri.app/Contents/MacOS/Tsukuri" ;;
-            *) app="tsukuri/app/build/compose/binaries/main/app/Tsukuri/bin/Tsukuri" ;;
+            Windows) task=":app:packageSetup" ;;
+            macOS) task=":app:packageDmg" ;;
+            *) task=":app:packageDeb" ;;
+          esac
+          # Run through bash, so a gradlew committed from Windows without the run mark still works.
+          bash ./gradlew :app:createDistributable "$task" --no-daemon --stacktrace
+
+      # The built app must answer on the command line and as an MCP server, and run a small made-up source that needs no network.
+      - name: Smoke test
+        run: |
+          built="app/build/compose/binaries/main/app"
+          case "$RUNNER_OS" in
+            Windows) app="$built/Tsukuri/Tsukuri.exe" ;;
+            macOS) app="$built/Tsukuri.app/Contents/MacOS/Tsukuri" ;;
+            *) app="$built/Tsukuri/bin/Tsukuri" ;;
           esac
           run() { if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a "$app" "$@"; else "$app" "$@"; fi; }
           run help > help.txt && head -n 5 help.txt
@@ -98,44 +92,36 @@ jobs:
           grep -q '"protocolVersion":"2025-11-25"' mcp.txt
           grep -q '"run_method"' mcp.txt
           grep -q '"id":3' mcp.txt
+          run run .github/smoke smoke browse > source.txt
+          cat source.txt
+          grep -q 'The engine works' source.txt
 
       # The Mac bundle carries 1.0.0 while the version starts with 0, so every file is named from gradle.properties.
       - name: Name the file
         run: |
-          version=$(grep "^app.version=" tsukuri/gradle.properties | cut -d= -f2 | tr -d "\r")
+          version=$(grep "^app.version=" gradle.properties | cut -d= -f2 | tr -d "\r")
           mkdir -p out
-          cp ${{ matrix.files }} "out/Tsukuri-$version-${{ matrix.out }}"
+          case "$RUNNER_OS" in
+            Windows) cp app/build/installer/*.exe "out/Tsukuri-$version-setup.exe" ;;
+            macOS) cp app/build/compose/binaries/main/dmg/*.dmg "out/Tsukuri-$version-mac-arm64.dmg" ;;
+            *) cp app/build/compose/binaries/main/deb/*.deb "out/Tsukuri-$version-linux-amd64.deb" ;;
+          esac
 
       - uses: actions/upload-artifact@v7
         with:
-          name: Tsukuri-${{ matrix.name }}
+          name: Tsukuri-${{ matrix.system }}
           path: out/*
           if-no-files-found: error
-
-      - name: Release
-        if: github.ref_type == 'tag'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes || true
-          gh release upload "$GITHUB_REF_NAME" out/* -R "$GITHUB_REPOSITORY" --clobber
 
   # A test APK. It is signed with a throwaway key of this one build, so it is kept off releases, where an update has to carry the same key every time.
   android:
     name: Android
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        shell: bash
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
-          path: tsukuri
-      - uses: actions/checkout@v7
-        with:
-          repository: ${{ github.repository_owner }}/hashiri
-          token: ${{ secrets.HASHIRI_TOKEN || github.token }}
-          path: hashiri
+          submodules: true
 
       - uses: actions/setup-java@v6
         with:
@@ -144,14 +130,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Build
-        working-directory: tsukuri
         run: bash ./gradlew :android:assembleDebug --no-daemon --stacktrace
 
       - name: Name the file
         run: |
-          version=$(grep "^app.version=" tsukuri/gradle.properties | cut -d= -f2 | tr -d "\r")
+          version=$(grep "^app.version=" gradle.properties | cut -d= -f2 | tr -d "\r")
           mkdir -p out
-          cp tsukuri/android/build/outputs/apk/debug/*.apk "out/Tsukuri-$version-android-test.apk"
+          cp android/build/outputs/apk/debug/*.apk "out/Tsukuri-$version-android-test.apk"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -159,22 +144,36 @@ jobs:
           path: out/*
           if-no-files-found: error
 
-  # The iPhone app without a signature, which each person signs with their own Apple ID while installing it.
-  iphone:
-    name: iPhone
-    runs-on: macos-latest
-    defaults:
-      run:
-        shell: bash
+  # The Kotlin compiler reads the iPhone code on Linux too, so a pull request finds most mistakes without a Mac.
+  iphone-code:
+    name: iPhone code
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
-          path: tsukuri
+          submodules: true
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Compile
+        run: bash ./gradlew :app:compileKotlinIosArm64 --no-daemon --stacktrace
+
+  # The iPhone app without a signature, which each person signs with their own Apple ID while installing it.
+  iphone:
+    name: iPhone
+    if: github.event_name != 'pull_request'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
       - uses: actions/checkout@v7
         with:
-          repository: ${{ github.repository_owner }}/hashiri
-          token: ${{ secrets.HASHIRI_TOKEN || github.token }}
-          path: hashiri
+          submodules: true
 
       - uses: actions/setup-java@v6
         with:
@@ -183,13 +182,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Project
-        working-directory: tsukuri/ios
+        working-directory: ios
         run: |
           brew install xcodegen
           xcodegen
 
       - name: Build
-        working-directory: tsukuri/ios
+        working-directory: ios
         run: |
           version=$(grep "^app.version=" ../gradle.properties | cut -d= -f2 | tr -d "\r")
           if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; fi
@@ -197,9 +196,9 @@ jobs:
             MARKETING_VERSION="$version" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
           app=build/Build/Products/Release-iphoneos/Tsukuri.app
           test -f "$app/java-parts.zip" && test -f "$app/java-starter.bin"
-          mkdir -p Payload ../../out
+          mkdir -p Payload ../out
           cp -r "$app" Payload/
-          zip -qry "../../out/Tsukuri-$version-iphone-unsigned.ipa" Payload
+          zip -qry "../out/Tsukuri-$version-iphone-unsigned.ipa" Payload
 
       - uses: actions/upload-artifact@v7
         with:
@@ -207,10 +206,28 @@ jobs:
           path: out/*
           if-no-files-found: error
 
+  # A release is only shown once every file is on it. When a build failed there is none, and running the failed jobs again makes it.
+  release:
+    name: Release
+    if: github.ref_type == 'tag'
+    needs: [build, android, iphone]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+          merge-multiple: true
+      # The test APK stays off the release.
       - name: Release
-        if: github.ref_type == 'tag'
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes || true
-          gh release upload "$GITHUB_REF_NAME" out/* -R "$GITHUB_REPOSITORY" --clobber
+          rm out/*-android-test.apk
+          ls -l out
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes --draft
+          gh release upload "$GITHUB_REF_NAME" out/* --clobber
+          gh release edit "$GITHUB_REF_NAME" --draft=false

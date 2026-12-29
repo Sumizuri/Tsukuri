@@ -161,7 +161,7 @@ compose.desktop {
     }
 }
 
-apply(from = "../../hashiri/webhelper/helper.gradle.kts")
+apply(from = gradle.includedBuild("hashiri").projectDir.resolve("webhelper/helper.gradle.kts"))
 apply(from = "launcher/pack.gradle.kts")
 
 // jlink leaves the java command out, but the setup file starts the setup window with it.
