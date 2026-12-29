@@ -340,7 +340,7 @@ The Windows setup file needs Rust too, since its launcher is a Rust program in `
 Each build then runs the app: `help`, `guide`, an MCP start with its tool list, and the made-up source in `.github/smoke`.
 A tag like `v0.2.0` or `0.2.0` also makes a release with the version of the tag, once every file is built.
 
-Each commit names the engine commit it is built with, so an old version can be built again. Dependabot opens a pull request when the engine moved on.
+Each commit names the engine commit it is built with, so an old version can be built again.
 
 ## Files
 
