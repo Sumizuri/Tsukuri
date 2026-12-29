@@ -50,9 +50,6 @@ actual fun languageName(code: String): String = NSLocale(localeIdentifier = "en"
 
 actual fun hostOf(url: String): String? = addressOf(url)?.authority?.substringAfterLast('@')?.substringBefore(':')?.ifEmpty { null }
 
-actual fun gunzip(bytes: ByteArray, most: Int): ByteArray = inflated(bytes, 0, bytes.size, GzipWindow, most)
-
-private const val GzipWindow = 15 + 16
 private const val BareWindow = -15
 private const val MostUnzipped = 256 * 1024 * 1024
 

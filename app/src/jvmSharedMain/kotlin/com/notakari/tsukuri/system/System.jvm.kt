@@ -1,14 +1,12 @@
 package com.notakari.tsukuri.system
 
 import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import java.net.URI
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.locks.ReentrantLock
-import java.util.zip.GZIPInputStream
 import java.util.zip.ZipInputStream
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -34,18 +32,4 @@ actual fun unzip(bytes: ByteArray): Sequence<Unzipped> = sequence {
             yield(Unzipped(entry.name, if (entry.isDirectory) ByteArray(0) else zip.readBytes()))
         }
     }
-}
-
-actual fun gunzip(bytes: ByteArray, most: Int): ByteArray {
-    val out = ByteArrayOutputStream()
-    GZIPInputStream(ByteArrayInputStream(bytes)).use { from ->
-        val piece = ByteArray(64 * 1024)
-        while (true) {
-            val size = from.read(piece)
-            if (size < 0) break
-            out.write(piece, 0, size)
-            check(out.size() <= most) { "This file is too large" }
-        }
-    }
-    return out.toByteArray()
 }
