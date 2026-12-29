@@ -1,0 +1,22 @@
+name: Hide links
+
+# Hides links in issues and comments as soon as they are written, by the shared rules of the .github repo. A run by hand goes through the older ones too.
+on:
+  issues:
+    types: [opened, edited]
+  issue_comment:
+    types: [created, edited]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+# One after the other for the same issue, so two edits never cross.
+concurrency:
+  group: hide-links-${{ github.event.issue.number || 'all' }}
+  cancel-in-progress: false
+
+jobs:
+  hide:
+    uses: Sumizuri/.github/.github/workflows/hide-links.yml@main
