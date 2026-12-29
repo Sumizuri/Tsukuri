@@ -1,13 +1,8 @@
 package com.notakari.tsukuri.core
 
+import com.notakari.hashiri.jar.JarList
 import com.notakari.hashiri.net.Transport
-import com.notakari.hashiri.net.resolveUrl
 import com.notakari.tsukuri.system.*
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 
 // One extension a list offers.
 data class ListedExtension(val name: String, val packageName: String, val version: String, val languages: List<String>, val adult: Boolean, val jarUrl: String) {
@@ -47,32 +42,11 @@ class ExtensionList(val name: String, val signer: String?, val items: List<Liste
                 val name = path.substringAfterLast('/').dropLast(4)
                 return ExtensionList(name, null, listOf(ListedExtension(name, name, ListedExtension.OneFile, emptyList(), false, url)))
             }
-            val bytes = PackedList.unzipped(RepoFetch.bytes(transport, url) ?: error("Nothing came back from $url"))
-            val found = (if (bytes.firstOrNull { it > ' '.code } == '{'.code.toByte()) plain(bytes.decodeToString(), url) else PackedList.read(bytes) { resolveUrl(url, it) })
-                ?: error("This address is not a list of extensions with JARs")
+            val bytes = RepoFetch.bytes(transport, url) ?: error("Nothing came back from $url")
+            val found = JarList.read(bytes, url) ?: error("This address is not a list of extensions with JARs")
             check(found.items.isNotEmpty()) { "This list has no JARs, only files for a phone app" }
-            return ExtensionList(found.name.ifBlank { hostOf(url).orEmpty() }, found.signer?.filter { it != ':' }?.lowercase(), found.items)
+            val items = found.items.map { ListedExtension(it.name, it.packageName, it.version, it.languages, it.adult, it.jarUrl) }
+            return ExtensionList(found.name.ifBlank { hostOf(url).orEmpty() }, found.signer, items)
         }
-
-        private fun plain(text: String, url: String): ExtensionList? {
-            val root = runCatching { Json.parseToJsonElement(text) }.getOrNull() as? JsonObject ?: return null
-            val all = (root["extensionList"] as? JsonObject)?.get("extensions") as? JsonArray ?: error("This list names no extensions")
-            return ExtensionList(root.word("name").orEmpty(), root.word("signingKey"), all.mapNotNull { item(it, url) })
-        }
-
-        private fun item(from: JsonElement, list: String): ListedExtension? {
-            val it = from as? JsonObject ?: return null
-            val sources = (it["sources"] as? JsonArray).orEmpty().mapNotNull { source -> (source as? JsonObject)?.word("language") }
-            return ListedExtension(
-                name = it.word("name") ?: return null,
-                packageName = it.word("packageName") ?: return null,
-                version = it.word("versionName").orEmpty(),
-                languages = sources.distinct(),
-                adult = it.word("contentWarning").orEmpty().let { word -> word.endsWith("NSFW") || word.endsWith("ADULT") },
-                jarUrl = resolveUrl(list, (it["resources"] as? JsonObject)?.word("jarUrl") ?: return null),
-            )
-        }
-
-        private fun JsonObject.word(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
     }
 }

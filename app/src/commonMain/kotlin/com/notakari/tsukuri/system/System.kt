@@ -42,7 +42,4 @@ class Unzipped(val name: String, val bytes: ByteArray) {
     val isDirectory: Boolean get() = name.endsWith("/")
 }
 
-// The bytes a gzip file holds, refused when they are more than allowed.
-expect fun gunzip(bytes: ByteArray, most: Int): ByteArray
-
 fun oneDecimal(value: Double): String = (value * 10).roundToLong().let { "${it / 10}.${it % 10}" }
