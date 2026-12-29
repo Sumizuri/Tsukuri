@@ -1,0 +1,15 @@
+{
+  "name": "Smoke test",
+  "sources": [
+    {
+      "id": "smoke",
+      "name": "Smoke test",
+      "version": "1.0.0",
+      "medium": "comics",
+      "language": "en",
+      "website": "https://example.org",
+      "hosts": ["example.org"],
+      "sha256": "ea791d5a55f69b9abde57d5891dbc76f7298da213fe128d10f8a282e86683611"
+    }
+  ]
+}

@@ -5,7 +5,7 @@ You open a repository folder, edit or build sources, run them, and check that th
 
 Tsukuri ships no sources and names no sites. You bring your own repository.
 
-It runs on the Hashiri engine, which lives in its own repository and is built next to this one.
+It runs on the Hashiri engine, which lives in its own repository and comes along as a submodule.
 
 ## What it does
 
@@ -294,19 +294,17 @@ It needs a release with the Linux file first.
 You need git and a JDK 17 or newer to start Gradle, on Windows, Mac or Linux.
 Gradle downloads the Java 25 it packages with by itself.
 
-Put Hashiri next to Tsukuri:
-
-```text
-StudioProjects/
-  hashiri/
-  tsukuri/
-```
-
-Then, inside `tsukuri`:
+The engine, Hashiri, is a submodule in the `engine` folder. Clone both together, then run the app:
 
 ```powershell
+git clone --recurse-submodules https://github.com/Sumizuri/Tsukuri
+cd Tsukuri
 ./gradlew :app:run
 ```
+
+In a folder you already have, run `git submodule update --init` once.
+
+To work on the engine as well, use a clone of your own. Name it with `-Phashiri=<folder>`, or leave `engine` empty and put the clone beside this folder as `hashiri`.
 
 Other tasks:
 
@@ -320,7 +318,7 @@ Other tasks:
 | `:app:packageDeb` | Linux: a DEB in `app/build/compose/binaries/main/deb`. |
 | `:android:assembleDebug` | A test APK in `android/build/outputs/apk/debug`. |
 
-Each system can only build its own package. The APK builds on all of them, with the Android SDK installed and its path in `local.properties` of both folders.
+Each system can only build its own package. The APK builds on all of them, with the Android SDK installed and its path in `ANDROID_HOME`, or in `local.properties` of this folder and of the engine.
 
 For iPhone you need a Mac with Xcode and XcodeGen. Run `xcodegen` in the `ios` folder, open `Tsukuri.xcodeproj` and pick your own team to put it on a phone.
 
@@ -329,7 +327,7 @@ A Mac bundle needs a first number above zero, so a 0.x version is written as 1.0
 
 ### The browser helper
 
-The hidden browser is a small Rust program in `hashiri/webhelper`.
+The hidden browser is a small Rust program in `engine/webhelper`.
 With Rust installed, the build makes it by itself.
 On Linux it also needs `libwebkit2gtk-4.1-dev`, `libgtk-3-dev` and `libsoup-3.0-dev`.
 Without Rust, everything else works and pages that need a browser fail with a clear message.
@@ -338,12 +336,11 @@ The Windows setup file needs Rust too, since its launcher is a Rust program in `
 
 ### GitHub build
 
-`.github/workflows/build.yml` builds all three packages on every push.
-Each build then runs the app once: `help`, `guide`, and an MCP start with its tool list.
-A tag like `v0.2.0` or `0.2.0` also puts them on a release, with the version of the tag.
+`.github/workflows/build.yml` builds every package on each push to `main`. A pull request leaves the Mac and iPhone packages out and only compiles the iPhone code.
+Each build then runs the app: `help`, `guide`, an MCP start with its tool list, and the made-up source in `.github/smoke`.
+A tag like `v0.2.0` or `0.2.0` also makes a release with the version of the tag, once every file is built.
 
-It needs Hashiri on GitHub as `hashiri` under the same owner.
-If that repository is private, add a secret named `HASHIRI_TOKEN` with read access to it.
+Each commit names the engine commit it is built with, so an old version can be built again. Dependabot opens a pull request when the engine moved on.
 
 ## Files
 
